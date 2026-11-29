@@ -40,6 +40,7 @@ import {
 } from './shape/panels.js';
 import { canvasPointer, tilePickerPointer } from './shape/pointer.js';
 import { shapeRails } from './shape/rails.js';
+import { hitboxControls, renderHitboxes } from './shape/hitboxes.js';
 import { draw, drawBank, fit } from './shape/view.js';
 import { setShapeIndex, shapeIndex, shapes, tilesets } from './state.js';
 
@@ -111,6 +112,7 @@ function render() {
   }
   sc.selected = new Set([...sc.selected].filter((i) => i < spritesOf().length));
   renderShapeList();
+  renderHitboxes(render);
   renderTilesetPicker();
   renderPaletteDock();
   $('scWidth').value = String(sc.units === 'pixels' ? width() : width() / 8);
@@ -225,3 +227,4 @@ planePicker();
 mountGhost();
 new ResizeObserver(() => draw()).observe($('scViewport'));
 render();
+hitboxControls(render);

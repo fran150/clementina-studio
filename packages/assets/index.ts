@@ -113,6 +113,7 @@ export function encodeProject(p: StudioProject): string {
       tilesets: p.tilesets,
       backgrounds: p.backgrounds,
       overlays: p.overlays,
+      ...(p.stamps?.length ? { stamps: p.stamps } : {}),
       shapes: p.shapes,
       animations: p.animations,
       instruments: p.instruments ?? [],

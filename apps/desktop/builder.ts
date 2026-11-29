@@ -163,6 +163,8 @@ function portableBuilderProject(
       (a) => paths.get(a.id) ?? `assets/${kind}/${encodeURIComponent(a.id)}.json`,
     );
   }
+  // Stamps all deleted: the manifest lists none either.
+  if (!assets.stamps?.length) delete manifest.assets.stamps;
   const { assets: assetSettings, checks } = splitSettings(settings);
   if (
     manifest.build &&

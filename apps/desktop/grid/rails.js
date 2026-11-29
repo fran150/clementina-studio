@@ -50,12 +50,12 @@ export function gridRails(ed) {
     const sideRail = StudioShell.toolRail(prefix + 'SideRail', 'Selection', 'right');
     host.append(sideRail);
     for (const [id, icon, label] of [
-      ['FlipX', 'flipH', 'Flip horizontally (Shift+H) — the selection, or the next stamp'],
-      ['FlipY', 'flipV', 'Flip vertically (Shift+V) — the selection, or the next stamp'],
+      ['FlipX', 'flipH', 'Flip horizontally (Shift+H) — the selection, or the next tiles you paint'],
+      ['FlipY', 'flipV', 'Flip vertically (Shift+V) — the selection, or the next tiles you paint'],
       [
         'Priority',
         'priority',
-        'Priority, drawn in front of sprites — the selection, or the next stamp',
+        'Priority, drawn in front of sprites — the selection, or the next tiles you paint',
       ],
     ])
       StudioShell.setIcon(el(id), icon, label);

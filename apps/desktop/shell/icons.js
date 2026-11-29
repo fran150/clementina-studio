@@ -58,6 +58,10 @@ export const icons = Object.freeze({
   picker:
     '<path d="m15 4 2-2a3 3 0 0 1 4 4l-2 2 2 2-3 3-7-7 3-3z" fill="currentColor"/><path d="m12 8-9 9v4h4l9-9M3 21l-1 2"/>',
   place: c('<rect x="4" y="12" width="16" height="9"/><path d="M12 2v8M8.5 6.5 12 10l3.5-3.5"/>'),
+  stamp: c('<path d="M9 3h6v6l3 3v3H6v-3l3-3z"/><path d="M4 19h16v2H4z"/>'),
+  hitbox: c('<rect x="4" y="4" width="16" height="16" stroke-dasharray="3 2"/><path d="M9 9h6v6H9z" fill="currentColor"/>'),
+  mapObject: c('<circle cx="12" cy="9" r="5"/><path d="M12 14v7M8 21h8"/>'),
+  region: c('<rect x="3" y="5" width="18" height="14" stroke-dasharray="4 2"/><path d="M7 9h5"/>'),
   placeholderTool: c(
     '<rect x="2" y="7" width="15" height="10" rx="1" stroke-dasharray="3 2"/><path d="M20 3v6M17 6h6"/>',
   ),

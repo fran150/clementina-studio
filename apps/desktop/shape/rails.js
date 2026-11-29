@@ -23,7 +23,8 @@ export function shapeRails() {
   host.querySelector('.scTop .studioBarStart').append(groupTitle);
   const library = host.querySelector('.scLibrary'),
     tileLibrary = host.querySelector('.scTileLibrary'),
-    inspector = host.querySelector('.scInspector');
+    inspector = host.querySelector('.scInspector'),
+    hitboxPanel = host.querySelector('.scHitboxes');
   const tool = (id, label, icon, mode) => {
     const b = $(id) ?? iconButton(id, label, icon);
     StudioShell.setIcon(b, icon, label);
@@ -107,6 +108,14 @@ export function shapeRails() {
         'shapeRight',
         true,
       ),
+      StudioShell.panelToggle(
+        hitboxPanel,
+        'scHitboxToggle',
+        'Hitboxes — collision boxes the game tests',
+        'hitbox',
+        'shapeRight',
+        true,
+      ),
     ],
     [
       action('scFlipX', 'Flip horizontally (Shift+H)', 'flipH', () => flip('x')),
@@ -129,6 +138,8 @@ export function shapeRails() {
     [$('scRemove')],
   ]);
   inspector.hidden = true;
+  hitboxPanel.hidden = true;
+  $('scHitboxToggle').setAttribute('aria-expanded', 'false');
   library.hidden = true;
   tileLibrary.hidden = true;
   for (const id of ['scLibraryToggle', 'scTileLibraryToggle', 'scInspectorToggle'])

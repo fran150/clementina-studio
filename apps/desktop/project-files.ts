@@ -108,6 +108,7 @@ const KIND_NAMES: Record<string, string> = {
   tilesets: 'tileset',
   backgrounds: 'background',
   overlays: 'overlay',
+  stamps: 'stamp',
   shapes: 'shape',
   animations: 'animation',
   instruments: 'instrument',

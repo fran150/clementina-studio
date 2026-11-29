@@ -36,7 +36,9 @@ export let paletteLibrary = [],
   activeConfigId = null,
   tilesets = [],
   backgrounds = [],
-  overlays = [];
+  overlays = [],
+  // Groups of background cells, with collision boxes, to paint maps with.
+  stamps = [];
 export let builderSettings = { folder: 'ASSETS', checks: true, slots: [], include: [] };
 export let currentView = 'tiles',
   shapes = [],
@@ -73,6 +75,7 @@ export const setPaletteConfigs = (v) => (paletteConfigs = v);
 export const setTilesets = (v) => (tilesets = v);
 export const setBackgrounds = (v) => (backgrounds = v);
 export const setOverlays = (v) => (overlays = v);
+export const setStamps = (v) => (stamps = v);
 export const setBuilderSettings = (v) => (builderSettings = v);
 export const setShapes = (v) => (shapes = v);
 export const setAnimations = (v) => (animations = v);
@@ -162,6 +165,7 @@ export function clearProject() {
   tilesets = [];
   backgrounds = [];
   overlays = [];
+  stamps = [];
   animations = [];
   guides = [];
   drawings = [];
@@ -215,6 +219,7 @@ export function studioProject() {
     tilesets: structuredClone(tilesets),
     backgrounds: structuredClone(backgrounds),
     overlays: structuredClone(overlays),
+    stamps: structuredClone(stamps),
     shapes: structuredClone(shapes),
     animations: structuredClone(animations),
     // A deleted animation's guide goes with it.
@@ -239,6 +244,7 @@ export function loadProject(p) {
   tilesets = structuredClone(p.tilesets ?? []);
   backgrounds = structuredClone(p.backgrounds ?? []);
   overlays = structuredClone(p.overlays ?? []);
+  stamps = structuredClone(p.stamps ?? []);
   animations = structuredClone(p.animations ?? []);
   guides = structuredClone(p.guides ?? []);
   drawings = (p.drawings ?? []).map(loadedDrawing);
@@ -318,6 +324,12 @@ export const projectParts = {
     get: () => overlays,
     set: (v) => {
       overlays = v;
+    },
+  },
+  stamps: {
+    get: () => stamps,
+    set: (v) => {
+      stamps = v;
     },
   },
   instruments: {

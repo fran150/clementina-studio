@@ -305,6 +305,11 @@ export function gridEditor(options) {
     get zoom() {
       return zoom;
     },
+    // The active tool's name, and choosing one, for an editor's own tools.
+    get tool() {
+      return ed.tool;
+    },
+    setTool,
     // A new or newly chosen asset starts on its tilesets' first pages.
     resetPlanes() {
       ed.primaryPlane = 0;

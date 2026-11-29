@@ -39,7 +39,7 @@ const SHORTCUTS = {
     ['S · B · E · G', 'Select · pencil · eraser · fill'],
     ['R · I · H', 'Rectangle · pick tile · pan'],
     ['Right-click', 'Erase with a painting tool; otherwise the edit menu'],
-    ['Shift+H · Shift+V', 'Flip the selection, or the next stamp'],
+    ['Shift+H · Shift+V', 'Flip the selection, or the next tiles you paint'],
     ['Ctrl/Cmd+A', 'Select all'],
     ['Drag inside the selection · arrows', 'Move it'],
     ['Delete', 'Clear the selection'],

@@ -12,8 +12,10 @@ import { FILE_NAME, canRename, freshName } from './domain/names.js';
 import { $ } from './dom.js';
 import { gridEditor } from './grid-editor.js';
 import { backgroundCamera } from './grid/background-camera.js';
+import { mapLayers } from './grid/map-layers.js';
+import { ProjectHistory } from './history.js';
 import { renderBackgrounds, showView } from './lifecycle.js';
-import { backgrounds, tilesets } from './state.js';
+import { backgrounds, shapes, tilesets } from './state.js';
 import { setStatus } from './status.js';
 import { StudioShell } from './studio-shell.js';
 
@@ -30,6 +32,17 @@ let backgroundIndex = 0;
 const background = () => backgrounds[backgroundIndex];
 // The loaded window and visible screen over the canvas.
 const camera = backgroundCamera({ host, background, editor: () => editor, render: () => render() });
+// The map layers (collision boxes, objects, regions) and stamps: see grid/map-layers.js.
+const { edit: stampEdit } = ProjectHistory.editor({ parts: ['stamps'], label: 'Edit the stamps', after: () => render() });
+const layers = mapLayers({
+  background,
+  editor: () => editor,
+  edit: (label, fn) => bgEdit(label, fn),
+  editStamps: stampEdit,
+  render: () => render(),
+  backgrounds: () => backgrounds,
+  shapes: () => shapes,
+});
 // Tools, tile picker, stamp, palette dock and rails: see grid-editor.js.
 const editor = gridEditor({
   prefix: 'bg',
@@ -44,6 +57,8 @@ const editor = gridEditor({
   transparentZero: false,
   decorate: camera.decorate,
   busy: camera.busy,
+  layout: () => layers.layout(),
+  dragTools: layers.dragTools,
 });
 const { selection, edit: bgEdit, primaryTileset, altTileset } = editor;
 document.addEventListener('studiohistory', () => {
@@ -55,6 +70,7 @@ document.addEventListener('studiohistory', () => {
 function chooseBackground(i) {
   backgroundIndex = i;
   camera.reset();
+  layers.reset();
   editor.resetPick();
   render();
 }
@@ -160,6 +176,8 @@ function render() {
   camera.renderOverlayToggle();
   editor.paintCanvas();
   camera.layout();
+  layers.layout();
+  layers.renderPanel();
   editor.renderStamp();
   $('bgStatus').textContent =
     `${a.width} × ${a.height} tiles · ${a.cells.length} cells · primary ${primaryTileset()?.name ?? 'missing'} · alternate ${altTileset()?.name ?? 'missing'}`;
@@ -174,7 +192,9 @@ $('bgCreateTileset').onclick = () => {
 // an active selection — takes.
 const library = host.querySelector('.bgLibrary'),
   tileLibrary = host.querySelector('.bgTileLibrary'),
-  statusPanel = host.querySelector('.bgStatusPanel');
+  stampLibrary = host.querySelector('.bgStampLibrary'),
+  statusPanel = host.querySelector('.bgStatusPanel'),
+  layersPanel = host.querySelector('.bgLayersPanel');
 editor.buildRails({
   panels: [
     StudioShell.panelToggle(library, 'bgLibraryToggle', 'Backgrounds', 'background', 'bgLeft'),
@@ -186,6 +206,7 @@ editor.buildRails({
       'bgLeft',
       true,
     ),
+    StudioShell.panelToggle(stampLibrary, 'bgStampLibraryToggle', 'Stamps', 'stamp', 'bgLeft', true),
   ],
   tools: [
     editor.toolButton(
@@ -198,6 +219,10 @@ editor.buildRails({
     editor.toolButton('Fill (G)', 'fill', 'fill'),
     editor.toolButton('Rectangle (R)', 'rectangle', 'rectangle'),
     editor.toolButton('Pick tile (I)', 'picker', 'picker'),
+    editor.toolButton('Stamp — click to place the stamp picked in Stamps, cells and collision boxes', 'stamp', 'stampTool'),
+    editor.toolButton('Collision box — drag over cells; the box takes the hit type in Map layers', 'hitbox', 'boxTool'),
+    editor.toolButton('Object — click the cell above where it stands; it takes the object type in Map layers', 'mapObject', 'objectTool'),
+    editor.toolButton('Region — drag out a named rectangle: a room, camera bounds, a goal', 'region', 'regionTool'),
     editor.toolButton(
       'Pan (H) — drag the canvas to scroll it; Space or the middle button pan with any other tool active',
       'pan',
@@ -205,6 +230,14 @@ editor.buildRails({
     ),
   ],
   sidePanels: [
+    StudioShell.panelToggle(
+      layersPanel,
+      'bgLayersToggle',
+      'Map layers — collision boxes, objects and regions the game reads',
+      'layers',
+      'bgRight',
+      true,
+    ),
     StudioShell.panelToggle(
       statusPanel,
       'bgStatusToggle',
@@ -217,8 +250,10 @@ editor.buildRails({
 });
 library.hidden = true;
 tileLibrary.hidden = true;
+stampLibrary.hidden = true;
 statusPanel.hidden = true;
-for (const id of ['bgLibraryToggle', 'bgTileLibraryToggle', 'bgStatusToggle'])
+layersPanel.hidden = true;
+for (const id of ['bgLibraryToggle', 'bgTileLibraryToggle', 'bgStampLibraryToggle', 'bgStatusToggle', 'bgLayersToggle'])
   $(id).setAttribute('aria-expanded', 'false');
 
 renderBackgrounds.after(render);

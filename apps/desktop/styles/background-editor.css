@@ -247,3 +247,69 @@
 .bgLegendRow strong {
   color: var(--text);
 }
+
+/* Map layers: collision boxes, objects and regions over the canvas. */
+#bgLayerOverlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.bgLayer {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--layer);
+  background: color-mix(in srgb, var(--layer) 22%, transparent);
+  pointer-events: auto;
+}
+#bgLayerOverlay.picking .bgLayer {
+  pointer-events: none;
+}
+.bgLayer-region {
+  border-style: dashed;
+  background: none;
+}
+.bgLayer-object {
+  border-radius: 50%;
+  background: var(--layer);
+}
+.bgLayer.selected {
+  outline: 2px solid #36c9d6;
+  outline-offset: 1px;
+}
+.bgLayer span {
+  position: absolute;
+  left: 0;
+  top: -12px;
+  font-size: 9px;
+  color: var(--layer);
+  background: #111318cc;
+  padding: 0 3px;
+  white-space: nowrap;
+}
+.bgLayer-object span {
+  top: 7px;
+  left: -4px;
+}
+.bgLayerShow,
+#bgLayerFields {
+  display: grid;
+  gap: 4px;
+}
+#bgHitLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0;
+}
+.bgHitChip {
+  border: 1px solid var(--layer);
+  color: var(--layer);
+  padding: 0 5px;
+  border-radius: 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.bgLayerHelp {
+  font-size: 12px;
+  opacity: 0.8;
+}

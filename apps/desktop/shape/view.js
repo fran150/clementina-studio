@@ -1,6 +1,7 @@
 // The shape canvas: drawing tiles, the tile picker's map, the camera that maps
 // shape pixels to the screen, and the canvas with its origin, selection and
 // status line, plus the Preview panel's miniature.
+import { drawHitboxes } from './hitboxes.js';
 import { MAX_SPRITES } from '../domain/shapes.js';
 import { $ } from '../dom.js';
 import { placedPixel } from '../domain/tilesets.js';
@@ -174,6 +175,7 @@ export function draw() {
       ctx.strokeRect(x + 0.5, y + 0.5, 8 * sc.zoom - 1, 8 * sc.zoom - 1);
     }
   });
+  drawHitboxes(ctx, screen, sc.zoom);
   ctx.restore();
   ctx.strokeStyle = '#3a3f4a';
   ctx.strokeRect(left + 0.5, top + 0.5, width() * sc.zoom - 1, height() * sc.zoom - 1);
