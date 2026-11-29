@@ -1,0 +1,391 @@
+/* The drawing editor: a pixel canvas with tile lines, its frame strip and
+   the drawing's properties. */
+#dwWork {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.dwTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 18px;
+  background: var(--panel);
+}
+.dwTop .studioBarEnd {
+  display: flex;
+  gap: 12px;
+}
+.dwTop label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+#dwTitle {
+  color: var(--ink);
+  font-size: 13px;
+}
+#dwStage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  place-items: center;
+}
+#dwCanvas {
+  display: block;
+  margin: 24px;
+  image-rendering: pixelated;
+  outline: none;
+  cursor: crosshair;
+}
+#dwFrameBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  min-height: 72px;
+}
+#dwFrameActions {
+  display: flex;
+  gap: 4px;
+}
+#dwFrames {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  flex: 1;
+}
+.dwFrame {
+  position: relative;
+  padding: 3px;
+  border: 1px solid var(--line);
+  background: #101113;
+  cursor: pointer;
+}
+.dwFrame.on {
+  border-color: var(--accent, #4fd1ff);
+  box-shadow: 0 0 0 1px var(--accent, #4fd1ff);
+}
+.dwFrame canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+.dwFrame span {
+  position: absolute;
+  left: 3px;
+  top: 1px;
+  font-size: 10px;
+  color: #ccc;
+  text-shadow: 0 0 2px #000;
+}
+#dwList {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  flex: 1;
+  min-height: 120px;
+  overflow: auto;
+}
+.dwPanel {
+  overflow-y: auto;
+}
+.dwPanel h3 {
+  font-size: 11px;
+  margin: 12px 0 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted, #9aa);
+}
+#dwSwatches .paletteGroup i {
+  cursor: pointer;
+}
+#workspace #dwSwatches {
+  grid-template-columns: 1fr;
+  gap: 2px;
+}
+#workspace #dwSwatches .paletteGroup {
+  flex-wrap: wrap;
+}
+#dwSwatches .dwBankName {
+  flex-basis: 100%;
+  padding-left: 23px;
+  font-size: 10px;
+  font-weight: normal;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#dwSwatches .hoverBank .dwBankName,
+#dwSwatches .usedBank .dwBankName {
+  color: var(--ink);
+}
+#dwSwatches .dwEmptyBank {
+  opacity: 0.5;
+}
+.dwFields {
+  display: flex;
+  gap: 8px;
+}
+.dwFields label {
+  display: flex;
+  flex-direction: column;
+  font-size: 11px;
+  gap: 2px;
+}
+.dwFields input {
+  width: 72px;
+}
+.dwNudge {
+  display: flex;
+  gap: 4px;
+}
+.dwNudge button {
+  width: 32px;
+}
+.dwHint {
+  font-size: 11px;
+  color: var(--muted, #9aa);
+  margin: 4px 0;
+}
+.dwReport {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.dwLegend {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0;
+  font-size: 11px;
+}
+.dwLegend i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  vertical-align: -2px;
+  margin-right: 4px;
+}
+.dwKeyRepeat {
+  background: rgba(70, 220, 120, 0.55);
+}
+.dwKeyMirror {
+  background: rgba(80, 150, 255, 0.55);
+}
+.dwKeyMixed {
+  border: 2px dashed #ff5050;
+  box-sizing: border-box;
+}
+
+.dwTop .studioBarStart {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dwSegmented {
+  display: inline-flex;
+}
+.dwSegmented button {
+  padding: 3px 10px;
+  font-size: 12px;
+  border-radius: 0;
+}
+.dwSegmented button:first-child {
+  border-radius: 4px 0 0 4px;
+}
+.dwSegmented button:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.dwSegmented button.on {
+  background: var(--ink);
+  color: #111;
+}
+.dwSegmented[hidden] {
+  display: none;
+}
+.dwPoseChip {
+  border-left: 4px solid var(--pose) !important;
+}
+.dwSegmented .dwPoseChip.on {
+  background: var(--pose);
+  color: #111;
+}
+
+.dwRefActions {
+  display: flex;
+  gap: 4px;
+}
+.dwRefRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 12px;
+  margin: 6px 0;
+}
+#dwRefFrame {
+  min-width: 44px;
+  text-align: center;
+}
+.dwRefSlider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  margin: 4px 0;
+}
+.dwRefSlider input {
+  flex: 1;
+}
+#dwRefControls[hidden],
+#dwRefFrameRow[hidden] {
+  display: none;
+}
+#dwRefUseRow[hidden] {
+  display: none;
+}
+#dwRefUse {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The top bar's view toggles and popovers, as in the tileset editor. */
+#dwViewTools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#dwViewTools > button,
+#dwViewTools summary,
+#dwToolOptions button {
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+}
+#dwViewTools > button.on,
+#dwToolOptions button.on {
+  background: var(--ink);
+  color: #111;
+}
+#dwViewTools svg,
+#dwToolOptions svg {
+  width: 23px;
+  height: 23px;
+}
+#dwViewTools summary {
+  list-style: none;
+}
+#dwViewTools summary::-webkit-details-marker {
+  display: none;
+}
+#dwViewTools details {
+  position: relative;
+  z-index: 7;
+}
+#dwViewTools details[open] > summary {
+  border-color: var(--sel);
+}
+#dwViewTools .viewPopover {
+  position: absolute;
+  right: 0;
+  top: 36px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  width: 270px;
+  padding: 12px 14px;
+  border-radius: 7px;
+  box-shadow: 0 10px 30px #0009;
+}
+#dwViewTools .viewPopover label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  font-size: 12px;
+}
+#dwToolOptions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+#dwToolOptions[hidden],
+#dwToolOptions button[hidden] {
+  display: none;
+}
+
+/* The color editor under the swatches. */
+.dwPreviewControls {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+.dwPreviewControls input {
+  width: 44px;
+}
+#dwColorsPanel .paletteDockHead {
+  margin-bottom: 6px;
+}
+.dwRefSlider output {
+  min-width: 34px;
+  text-align: right;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.dwRefSlider input:disabled {
+  opacity: 0.4;
+}
+.dwSequence {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+.dwSequence input {
+  font-family: var(--mono, monospace);
+}
+.dwSequence input.invalid {
+  outline: 1px solid #e0605a;
+}
+.dwPreviewBox {
+  margin-top: 8px;
+  padding: 8px;
+  display: flex;
+  justify-content: center;
+  overflow: auto;
+  max-height: 50vh;
+  background: #111317;
+  border-radius: 4px;
+}
+.dwPreviewBox canvas {
+  image-rendering: pixelated;
+}
+#dwLayersPanel .dwRefSlider {
+  display: grid;
+  grid-template-columns: 72px 1fr 36px;
+}
+.dwBankRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.dwBankRow select {
+  flex: 1;
+}

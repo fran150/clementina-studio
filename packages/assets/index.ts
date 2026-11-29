@@ -15,7 +15,16 @@ import type {
 } from '@clementina/project';
 export { fromStudioProjectV2, toStudioProjectV2 } from '@clementina/project';
 import type { Instrument, Sound, Song } from './audio.js';
+import { validateGuides, type Guide } from './guides.js';
+import {
+  validateDrawings,
+  validateReferenceImages,
+  type Drawing,
+  type ReferenceImage,
+} from './drawings.js';
 export * from './audio.js';
+export * from './guides.js';
+export * from './drawings.js';
 /** One bit plane of a tileset: 256 tiles of 8 bytes. A 1bpp tileset is one plane. */
 export const PLANE_BYTES = 2048;
 /** A whole tileset: three bit planes, the most a tile can have. */
@@ -54,6 +63,12 @@ export type StudioProject = StudioProjectV2 & {
   instruments?: Instrument[];
   sounds?: Sound[];
   songs?: Song[];
+  /** Studio's rough per-frame drawings for animations; never exported to the game. */
+  guides?: Guide[];
+  /** Studio's pixel drawings, drawn before anything is cut into tiles; never exported. */
+  drawings?: Drawing[];
+  /** Pictures drawings show as references while drawing; never exported. */
+  referenceImages?: ReferenceImage[];
   /** The Builder settings: build.assets plus the library checks flag (build.assembly.checks). */
   builder?: ProjectAssetsBuild & { checks?: boolean };
 };
@@ -72,8 +87,22 @@ export {
 } from '@clementina/project';
 import { validateStudioProject as validateProject } from '@clementina/project';
 
-export function encodeProject(p: StudioProject): string {
+/** Validates the whole Studio project: the SDK's model plus Studio's own guides. */
+export function validateStudioProject(p: StudioProject): void {
   validateProject(p);
+  validateGuides(
+    p.guides ?? [],
+    (p.animations ?? []).flatMap((a) => (a.id ? [a.id] : [])),
+  );
+  validateReferenceImages(p.referenceImages ?? []);
+  validateDrawings(
+    p.drawings ?? [],
+    (p.referenceImages ?? []).map((i) => i.id),
+  );
+}
+
+export function encodeProject(p: StudioProject): string {
+  validateStudioProject(p);
   return (
     JSON.stringify({
       format: 'clementina-studio',
@@ -89,6 +118,9 @@ export function encodeProject(p: StudioProject): string {
       instruments: p.instruments ?? [],
       sounds: p.sounds ?? [],
       songs: p.songs ?? [],
+      ...(p.guides?.length ? { guides: p.guides } : {}),
+      ...(p.drawings?.length ? { drawings: p.drawings } : {}),
+      ...(p.referenceImages?.length ? { referenceImages: p.referenceImages } : {}),
       ...(p.builder ? { builder: p.builder } : {}),
     }) + '\n'
   );
@@ -103,7 +135,7 @@ export function decodeProject(text: string): StudioProject {
     throw Error(
       `Unsupported Studio project version ${p.version}; this Studio writes version ${PROJECT_VERSION}`,
     );
-  validateProject(p);
+  validateStudioProject(p);
   // Return the model alone: format and version describe the file, not the project.
   const { format, version, ...project } = p;
   return project;

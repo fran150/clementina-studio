@@ -10,6 +10,8 @@ import {
   type ConfirmRemoval,
   type RemovedAsset,
 } from './builder.js';
+import { ProjectWatch } from './project-watch.js';
+import { LastProject } from './last-project.js';
 import {
   encodeProject,
   decodeProject,
@@ -32,6 +34,10 @@ export class ProjectLocation {
   portableRoot: string | undefined;
   builderRoot: string | undefined;
   pendingBuilderRoot: string | undefined;
+  /** Watches where the project lives, once installProjectFiles sets it. */
+  watch: ProjectWatch | undefined;
+  /** Remembers where the project lives, so the next start reopens it. */
+  last: LastProject | undefined;
 
   /** A project was opened: a .cstudio file, or a portable project's clementina.yaml. */
   opened(selected: string, kind: 'studio' | 'portable') {
@@ -39,6 +45,8 @@ export class ProjectLocation {
     this.builderRoot = this.portableRoot;
     this.pendingBuilderRoot = undefined;
     this.file = kind === 'studio' ? selected : undefined;
+    this.watch?.start({ root: this.portableRoot, file: this.file });
+    void this.last?.remember(selected, kind);
   }
   /** The project was saved as a .cstudio file; Save As leaves any folder behind. */
   savedTo(file: string, saveAs: boolean) {
@@ -47,13 +55,39 @@ export class ProjectLocation {
       this.portableRoot = undefined;
       this.builderRoot = undefined;
     }
+    this.watch?.start({ root: this.portableRoot, file: this.file });
+    if (this.file) void this.last?.remember(this.file, 'studio');
   }
   /** File > New: the project lives nowhere yet. */
   cleared() {
     this.file = undefined;
     this.portableRoot = undefined;
     this.builderRoot = undefined;
+    this.watch?.stop();
+    void this.last?.forget();
   }
+}
+
+/** Reads the project at `selected`: a .cstudio file or a portable project's clementina.yaml. */
+export async function readSelectedProject(selected: string) {
+  if (path.basename(selected) === 'clementina.yaml') {
+    const opened = await readPortableStudioProject(path.dirname(selected));
+    return {
+      path: selected,
+      kind: 'portable' as const,
+      name: opened.portable.manifest.name,
+      root: path.dirname(selected),
+      project: opened.project,
+    };
+  }
+  if (path.extname(selected) !== '.cstudio')
+    throw Error('Choose a .cstudio file or clementina.yaml.');
+  return {
+    path: selected,
+    kind: 'studio' as const,
+    name: path.basename(selected),
+    project: decodeProject(await readFile(selected, 'utf8')),
+  };
 }
 
 /** Shows `file` as the window's proxy icon in the macOS title bar. */
@@ -116,6 +150,20 @@ export async function saveProject(
   p: StudioProject,
   saveAs = false,
 ): Promise<string | null> {
+  location.watch?.quiet();
+  try {
+    return await writeProject(win, location, p, saveAs);
+  } finally {
+    location.watch?.quiet();
+  }
+}
+
+async function writeProject(
+  win: BrowserWindow,
+  location: ProjectLocation,
+  p: StudioProject,
+  saveAs: boolean,
+): Promise<string | null> {
   if (location.portableRoot && !saveAs) {
     const saved = await writePortableStudioProject(
       location.portableRoot,
@@ -144,6 +192,27 @@ export async function saveProject(
 
 /** Answers the page's project and import requests for `win`. */
 export function installProjectFiles(win: BrowserWindow, location: ProjectLocation): void {
+  location.watch = new ProjectWatch(win);
+  win.on('closed', () => location.watch?.stop());
+  // Reads the open project again from disk, after it changed there.
+  ipcMain.handle('project:reload', async () => {
+    if (location.portableRoot) {
+      const opened = await readPortableStudioProject(location.portableRoot);
+      return {
+        kind: 'portable',
+        name: opened.portable.manifest.name,
+        root: location.portableRoot,
+        project: opened.project,
+      };
+    }
+    if (location.file)
+      return {
+        kind: 'studio',
+        name: path.basename(location.file),
+        project: decodeProject(await readFile(location.file, 'utf8')),
+      };
+    return null;
+  });
   ipcMain.handle('tileset:import', async () => {
     const selected = await pickFile(win, [{ name: 'CHR bank', extensions: ['prg', 'bin', 'chr'] }]);
     if (!selected) return null;
@@ -176,24 +245,7 @@ export function installProjectFiles(win: BrowserWindow, location: ProjectLocatio
       { name: 'Studio or portable project', extensions: ['cstudio', 'yaml'] },
     ]);
     if (!selected) return null;
-    if (path.basename(selected) === 'clementina.yaml') {
-      const opened = await readPortableStudioProject(path.dirname(selected));
-      return {
-        path: selected,
-        kind: 'portable',
-        name: opened.portable.manifest.name,
-        root: path.dirname(selected),
-        project: opened.project,
-      };
-    }
-    if (path.extname(selected) !== '.cstudio')
-      throw Error('Choose a .cstudio file or clementina.yaml.');
-    return {
-      path: selected,
-      kind: 'studio',
-      name: path.basename(selected),
-      project: decodeProject(await readFile(selected, 'utf8')),
-    };
+    return readSelectedProject(selected);
   });
   ipcMain.handle(
     'project:opened',

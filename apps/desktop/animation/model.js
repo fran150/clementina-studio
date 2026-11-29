@@ -28,7 +28,7 @@ export const frameSprites = (frame) => framePlacement(frame, shapes);
  * playback and redraws every animation view.
  */
 export const { checkpoint, edit } = ProjectHistory.editor({
-  parts: ['animations'],
+  parts: ['animations', 'guides'],
   label: 'Edit the animation',
   after: () => {
     setPlaying(false);

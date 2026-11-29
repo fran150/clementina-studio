@@ -1,0 +1,202 @@
+<section id="drawingEditor" class="studioEditor" hidden>
+  <aside class="dwLibrary studioDock studioDockLeft">
+    <h2>Drawings</h2>
+    <div id="dwActions" class="assetToolbar"></div>
+    <div id="dwList" role="listbox" aria-label="Drawings"></div>
+    <p>Double-click a drawing to rename it.</p>
+  </aside>
+  <main class="studioMain">
+    <div id="dwEmpty" class="studioEmpty" role="status">
+      <p>
+        No drawings yet. Draw a character, its poses or a piece of scenery pixel by pixel; the tile
+        lines show how it would cut into 8 × 8 tiles.
+      </p>
+      <div class="studioEmptyActions"><button id="dwEmptyNew">New drawing</button></div>
+    </div>
+    <div id="dwWork">
+      <div class="dwTop">
+        <div class="studioBarStart">
+          <strong id="dwTitle"></strong>
+          <div id="dwLayerBar" class="dwSegmented" role="group" aria-label="Layer"></div>
+          <div id="dwPoseDepths" class="dwSegmented" role="group" aria-label="Pose depth"></div>
+          <div id="dwToolOptions" aria-label="Fill options"></div>
+        </div>
+        <div id="dwViewTools" class="studioBarEnd">
+          <details id="dwPasteOptions">
+            <summary></summary>
+            <div class="viewPopover">
+              <label
+                ><input id="dwPasteOpaque" type="checkbox" /><span
+                  >Opaque paste (transparent pixels erase what is under them)</span
+                ></label
+              >
+            </div>
+          </details>
+          <details id="dwDisplaySettings">
+            <summary></summary>
+            <div class="viewPopover">
+              <label
+                ><span>Transparent pixels</span
+                ><select id="dwZeroMode" aria-label="How transparent pixels show">
+                  <option value="checker">Checkerboard</option>
+                  <option value="color">Background color</option>
+                </select></label
+              ><label
+                ><span>Background</span><input id="dwBackground" type="color" value="#000000"
+              /></label>
+              <p class="dwHint">Only how the canvas shows; nothing in the drawing changes.</p>
+            </div>
+          </details>
+        </div>
+      </div>
+      <div id="dwStage" class="studioStage">
+        <canvas id="dwCanvas" tabindex="0" aria-label="Drawing canvas"></canvas>
+      </div>
+      <div id="dwFrameBar">
+        <div id="dwFrameActions"></div>
+        <div id="dwFrames" role="listbox" aria-label="Frames"></div>
+      </div>
+    </div>
+    <div id="dwStatus"></div>
+  </main>
+  <aside id="dwColorsPanel" class="dwPanel studioDock studioDockRight">
+    <h2>Colors</h2>
+    <div class="paletteDockHead"></div>
+    <div id="dwSwatches"></div>
+    <input
+      id="dwBankColor"
+      type="color"
+      tabindex="-1"
+      aria-hidden="true"
+      style="position: absolute; opacity: 0; width: 1px; height: 1px"
+    />
+    <p class="dwHint">
+      Click a color to draw with it. Double-click it to change it everywhere it is used, or
+      right-click it to copy, paste or edit. Right-click on the canvas erases.
+    </p>
+  </aside>
+  <aside id="dwLayersPanel" class="dwPanel studioDock studioDockRight">
+    <h2>Opacity</h2>
+    <label class="dwRefSlider"
+      >Drawing <input id="dwArtOpacity" type="range" min="0" max="100" /><output
+        id="dwArtOpacityOut"
+      ></output
+    ></label>
+    <label class="dwRefSlider"
+      >Pose <input id="dwPoseOpacity" type="range" min="0" max="100" /><output
+        id="dwPoseOpacityOut"
+      ></output
+    ></label>
+    <label class="dwRefSlider"
+      >Reference <input id="dwRefOpacity" type="range" min="5" max="100" /><output
+        id="dwRefOpacityOut"
+      ></output
+    ></label>
+    <p id="dwRefOpacityNote" class="dwHint" hidden>This frame has no reference image.</p>
+    <p class="dwHint">
+      Drawing and pose only change how the canvas shows them. The reference opacity is saved with
+      each frame.
+    </p>
+  </aside>
+  <aside id="dwAnimPanel" class="dwPanel studioDock studioDockRight">
+    <h2>Animation preview</h2>
+    <label class="dwSequence"
+      >Frames to play
+      <input id="dwSequence" type="text" spellcheck="false" placeholder="All frames, in order"
+    /></label>
+    <p id="dwSequenceNote" class="dwHint"></p>
+    <div class="dwPreviewControls">
+      <button id="dwPlay" type="button">Play</button>
+      <label title="How long each frame shows, in 60 Hz ticks (6 = 10 frames a second)"
+        >Ticks per frame <input id="dwTicks" type="number" min="1" max="60" value="6"
+      /></label>
+      <div id="dwPreviewScale" class="dwSegmented" role="group" aria-label="Preview size"></div>
+    </div>
+    <div class="dwPreviewBox"><canvas id="dwPreviewCanvas"></canvas></div>
+    <p class="dwHint">
+      Type the frame numbers as the frame bar shows them, separated by commas. 2-9 is a range, and R
+      plays a frame mirrored: 1,2,1,R2 walks with two drawings. Empty plays every frame in order.
+      The order is remembered for each drawing.
+    </p>
+  </aside>
+  <aside id="dwRefPanel" class="dwPanel studioDock studioDockRight">
+    <h2>Reference image</h2>
+    <div class="dwRefActions">
+      <button id="dwRefImport" title="Choose a PNG, GIF, JPEG or WebP to draw over">Import…</button
+      ><button
+        id="dwRefPaste"
+        title="Use an image copied from a browser (or Ctrl/Cmd+V on the canvas)"
+      >
+        Paste</button
+      ><button id="dwRefRemove" title="Take the reference off this frame">Remove</button>
+      <input id="dwRefFile" type="file" accept="image/png,image/gif,image/jpeg,image/webp" hidden />
+    </div>
+    <label class="dwRefSlider" id="dwRefUseRow"
+      >Use
+      <select id="dwRefUse" aria-label="Reference image for this frame"></select
+    ></label>
+    <p id="dwRefName" class="dwHint"></p>
+    <div id="dwRefControls">
+      <div id="dwRefFrameRow" class="dwRefRow">
+        <span>GIF frame</span><button id="dwRefPrev" title="The GIF's previous frame">‹</button
+        ><span id="dwRefFrame"></span><button id="dwRefNext" title="The GIF's next frame">›</button
+        ><button
+          id="dwRefSpread"
+          title="Give each following drawing frame the GIF's next frame, in the same place and size"
+        >
+          Spread to next frames
+        </button>
+      </div>
+      <label class="dwRefSlider"
+        >Size <input id="dwRefScale" type="range" min="-140" max="80"
+      /></label>
+      <button id="dwRefFit" title="Fit the image to the drawing, standing on its bottom edge">
+        Fit to drawing
+      </button>
+    </div>
+    <p class="dwHint">
+      Drag a picture onto the canvas, or paste one. The Move tool (M) drags it; it never becomes art
+      or tiles.
+    </p>
+  </aside>
+  <aside id="dwSizePanel" class="dwPanel studioDock studioDockRight">
+    <h2>Size and tile lines</h2>
+    <h3>Size</h3>
+    <div class="dwFields">
+      <label>Width, tiles <input id="dwWidth" type="number" min="1" max="40" /></label
+      ><label>Height, tiles <input id="dwHeight" type="number" min="1" max="25" /></label>
+    </div>
+    <p id="dwSizePixels" class="dwHint"></p>
+    <h3>Tile lines</h3>
+    <div class="dwFields">
+      <label title="Where the vertical tile lines start, 0-7"
+        >Offset X <input id="dwGridX" type="number" min="0" max="7" /></label
+      ><label title="Where the horizontal tile lines start, 0-7"
+        >Offset Y <input id="dwGridY" type="number" min="0" max="7"
+      /></label>
+    </div>
+  </aside>
+  <aside id="dwNudgePanel" class="dwPanel studioDock studioDockRight">
+    <h2>Move this frame</h2>
+    <div id="dwNudge" class="dwNudge"></div>
+    <p class="dwHint">
+      Moves every pixel of the frame by one (Shift+arrow keys), to line a piece up with the tile
+      lines.
+    </p>
+  </aside>
+  <aside id="dwTilesPanel" class="dwPanel studioDock studioDockRight">
+    <h2>Tiles</h2>
+    <label class="dwBankRow"
+      >Tile bank
+      <select id="dwTileset" aria-label="The tile bank this drawing packs into"></select
+    ></label>
+    <p id="dwBankNote" class="dwHint"></p>
+    <div id="dwReport" class="dwReport"></div>
+    <ul class="dwLegend">
+      <li><i class="dwKeyRepeat"></i> = Same tile used elsewhere</li>
+      <li><i class="dwKeyMirror"></i> ⇄ Same tile, mirrored</li>
+      <li><i class="dwKeyMixed"></i> Mixes palette banks</li>
+    </ul>
+    <p class="dwHint">Hover a tile to outline every place it is used.</p>
+  </aside>
+</section>

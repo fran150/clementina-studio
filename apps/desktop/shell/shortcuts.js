@@ -20,6 +20,7 @@ const SHORTCUTS = {
     ],
     ['Space-drag or middle-drag', 'Pan with any tool'],
     ['F2 or double-click', 'Rename a library item; right-click for more'],
+    ['Ctrl/Cmd+Alt+A', 'Assist: AI help with drawing'],
     ['? or Ctrl/Cmd+/', 'This list'],
   ],
   tiles: [
@@ -98,6 +99,20 @@ const SHORTCUTS = {
   ],
 };
 SHORTCUTS.overlays = SHORTCUTS.backgrounds;
+SHORTCUTS.drawings = [
+  ['S · B · E · G', 'Select · pencil · eraser · fill'],
+  ['L · R · O · I · M · H', 'Line · rectangle · ellipse · pick color · move reference · pan'],
+  ['Shift while drawing', 'Square or circle'],
+  ['Right-click', 'Erase'],
+  ['Alt+click', 'Pick a color with any tool'],
+  ['Shift+H · Shift+V · Shift+R', 'Flip or rotate the selection'],
+  ['Ctrl/Cmd+A · arrows · Delete', 'Select all · move the selection · clear it'],
+  ['Shift+arrows', 'Move the whole frame one pixel'],
+  ['P · 1 2 3', 'Art or pose layer · pose depth'],
+  ['# · T', 'Tile lines · reuse marks'],
+  [', · .', 'Previous · next frame'],
+  ['Ctrl/Cmd+D', 'Duplicate the frame'],
+];
 const shortcutSheet = document.createElement('dialog');
 shortcutSheet.id = 'shortcutHelp';
 /** Opens the shortcut sheet for the current editor. */
@@ -105,6 +120,7 @@ export function showShortcuts() {
   if (shortcutSheet.open) return;
   const names = {
     tiles: 'Tilesets',
+    drawings: 'Drawings',
     palettes: 'Palettes',
     overlays: 'Overlays',
     backgrounds: 'Backgrounds',

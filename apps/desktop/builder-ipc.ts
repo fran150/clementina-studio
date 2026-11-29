@@ -129,12 +129,15 @@ export function installBuilder(win: BrowserWindow, location: ProjectLocation): (
         }
         const root = location.builderRoot;
         if (!root) throw Error('Choose a portable project folder first.');
+        // The Builder writes the project's files: they aren't changes from outside.
+        location.watch?.quiet();
         if (action === 'save')
           return (await writeBuilderProject(root, p, settings, name, confirm, program))
             ? { ok: true, diagnostics: [], message: 'Saved clementina.yaml and portable assets.' }
             : DECLINED;
         return await build(root, action, p, settings, name, program);
       } finally {
+        location.watch?.quiet();
         busy = false;
       }
     },

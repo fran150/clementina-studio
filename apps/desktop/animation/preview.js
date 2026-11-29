@@ -1,7 +1,7 @@
 // The animation editor's player: the preview canvas and its zoom, the
 // transport (previous, next, play), dragging the selected frame's offset on
 // the canvas, and the playback loop.
-import { clampOffset, frameAtTick } from '../domain/animations.js';
+import { clampOffset, frameAtTick, shownTick, travelShift } from '../domain/animations.js';
 import { $ } from '../dom.js';
 import { renderAnimations } from '../lifecycle.js';
 import {
@@ -25,6 +25,7 @@ import {
   currentFrame,
   shapeById,
 } from './model.js';
+import { guideLayer } from './guide-layer.js';
 import { paintFrame } from './timeline.js';
 
 /**
@@ -45,6 +46,28 @@ export function animationPreview({ host, render, actions }) {
     zoomControls = null;
   // Dragging the selected frame's offset on the preview.
   let drag = null;
+  // While playing: the tick the screen shows, for travel across the screen.
+  let shownAt = 0;
+  // How often the screen updates and how fast the shape travels are the
+  // viewer's preferences, kept across sessions, not part of the project.
+  const remember = (id, key) => {
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved !== null) $(id).value = saved;
+    } catch {}
+    $(id).addEventListener('change', () => {
+      try {
+        localStorage.setItem(key, $(id).value);
+      } catch {}
+    });
+  };
+  remember('anClientFps', 'studio.animation.clientFps');
+  remember('anTravel', 'studio.animation.travel');
+  const clientFps = () => Number($('anClientFps').value) || 60;
+  const travel = () => Number($('anTravel').value) || 0;
+  // The guide layer draws over the preview; while it is on, the canvas draws
+  // guide strokes instead of dragging the frame's offset.
+  const guide = guideLayer({ redraw: () => drawPreview() });
 
   function applyPreviewZoom() {
     const c = $('anCanvas');
@@ -67,8 +90,14 @@ export function animationPreview({ host, render, actions }) {
   function drawPreview() {
     const a = currentAnimation(),
       index = playing ? playFrame : frameIndex,
-      frame = a?.frames[index];
-    paintFrame($('anCanvas'), frame);
+      frame = a?.frames[index],
+      shiftX = playing ? travelShift(shownAt, travel()) : 0;
+    paintFrame($('anCanvas'), guide.guidesOnly() ? undefined : frame, 1, shiftX);
+    guide.paint($('anCanvas').getContext('2d'), index, shiftX);
+    // The 1× view copies the middle of the screen, one pixel per pixel.
+    const native = $('anNative').getContext('2d');
+    native.imageSmoothingEnabled = false;
+    native.drawImage($('anCanvas'), 80, 50, 160, 100, 0, 0, 160, 100);
     $('anFrameCounter').textContent = a ? `${index + 1} / ${a.frames.length}` : '0 / 0';
     for (const card of /** @type {HTMLCollectionOf<HTMLElement>} */ ($('anTimeline').children))
       card.dataset.playing = String(playing && Number(card.dataset.index) === index);
@@ -104,6 +133,7 @@ export function animationPreview({ host, render, actions }) {
       setPlaying(false);
       render();
     }
+    if (guide.pointerDown(e)) return;
     const frame = currentFrame();
     drag = {
       id: e.pointerId,
@@ -117,6 +147,7 @@ export function animationPreview({ host, render, actions }) {
     $('anCanvas').setPointerCapture(e.pointerId);
   };
   $('anCanvas').onpointermove = (e) => {
+    if (guide.pointerMove(e)) return;
     if (!drag || e.pointerId !== drag.id) return;
     const rect = $('anCanvas').getBoundingClientRect();
     const dx = clampOffset(drag.dx + Math.round(((e.clientX - drag.x) * 320) / rect.width)),
@@ -130,7 +161,8 @@ export function animationPreview({ host, render, actions }) {
     drag.frame.dy = dy;
     drawPreview();
   };
-  function finishDrag() {
+  function finishDrag(e) {
+    if (guide.pointerUp(e)) return;
     if (!drag) return;
     const changed = drag.changed;
     drag = null;
@@ -151,7 +183,8 @@ export function animationPreview({ host, render, actions }) {
   function tick(now) {
     const a = currentAnimation();
     if (playing && a && currentView === 'animations') {
-      setPlayFrame(frameAtTick(a.frames, Math.floor(((now - playStart) * 60) / 1000)));
+      shownAt = shownTick(now - playStart, clientFps());
+      setPlayFrame(frameAtTick(a.frames, shownAt));
     }
     if (!host.hidden) drawPreview();
     requestAnimationFrame(tick);

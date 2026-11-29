@@ -1,0 +1,84 @@
+/* Tile banks: the tilesets Studio packs from drawings, shown read-only. */
+#tileBanks .studioMain {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+#tbWork {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+#tbWork[hidden] {
+  display: none;
+}
+.tbTop {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+#tbCount {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+#tbCount.full {
+  color: #ff7a6a;
+}
+.tbBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 18px;
+  padding: 14px;
+  overflow: auto;
+}
+.tbGridWrap canvas {
+  image-rendering: pixelated;
+  cursor: pointer;
+  display: block;
+}
+.tbSide {
+  width: 280px;
+  flex: none;
+  font-size: 12px;
+}
+.tbSide h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.tbHint {
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.5;
+  margin: 0 0 14px;
+}
+.tbDrawings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tbDrawings label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tbDrawings label small {
+  margin-left: auto;
+  color: var(--text-dim);
+}
+.tbDrawings input:disabled + span {
+  opacity: 0.5;
+}
+#tbStatus {
+  padding: 4px 12px;
+  font-size: 11px;
+  color: var(--text-dim);
+  border-top: 1px solid var(--line);
+}
+#workflowNav [data-view='banks'] {
+  white-space: nowrap;
+}

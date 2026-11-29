@@ -238,6 +238,16 @@ export function draw() {
   for (const p of preview)
     tile(mc, shapeTileset(), p, 8 + (p.x + ox()) * scale, 8 + (p.y + oy()) * scale, scale);
   mc.restore();
+  // The same shape one pixel per pixel: the size a player sees.
+  const native = $('scNative'),
+    nc = native.getContext('2d');
+  native.width = width();
+  native.height = height();
+  native.style.width = width() + 'px';
+  native.style.height = height() + 'px';
+  nc.fillStyle = $('scBackground').value;
+  nc.fillRect(0, 0, width(), height());
+  for (const p of preview) tile(nc, shapeTileset(), p, p.x + ox(), p.y + oy(), 1);
 }
 /** Centers the shape and zooms it to fill the canvas. */
 export function fit() {

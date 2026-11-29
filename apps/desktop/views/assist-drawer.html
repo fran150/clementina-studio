@@ -1,0 +1,29 @@
+<!-- Assist: AI help with drawing, opened from View ▸ Assist (Ctrl/Cmd+Alt+A).
+ The MCP server runs while the project is open; each change an agent makes is one undo step. See assist/drawer.js. -->
+<aside id="assistDrawer" class="assistDrawer" aria-label="Assist" hidden>
+  <div class="assistHead">
+    <strong>Assist</strong>
+    <button id="assistClose" title="Close (Ctrl/Cmd+Alt+A)" aria-label="Close Assist">×</button>
+  </div>
+  <section id="assistAgentPanel" class="assistPanel">
+    <p id="assistAgentStatus" class="assistDim"></p>
+    <p class="assistDim">Add Studio to your agent, then ask it to draw. For Claude Code:</p>
+    <textarea id="assistAgentCommand" rows="4" readonly spellcheck="false"></textarea>
+    <div class="assistRow">
+      <button id="assistCopyCommand">Copy</button
+      ><button id="assistNewToken" title="Agents set up with the old token stop working">
+        New token
+      </button>
+    </div>
+  </section>
+  <section class="assistPanel">
+    <div class="assistRow">
+      <span id="assistShapeName" class="assistDim"></span>
+      <label title="Assist never redraws a locked shape: keep the neutral pose locked"
+        ><input id="assistLock" type="checkbox" /> Locked</label
+      >
+    </div>
+  </section>
+  <h3 class="assistTitle">Changes by your agent</h3>
+  <div id="assistChanges" class="assistChanges"></div>
+</aside>

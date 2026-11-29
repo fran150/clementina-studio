@@ -13,7 +13,7 @@ const MAX_HISTORY_LABEL = 120;
 // switch to them, the way they switch tabs in a browser.
 const VIEWS = [
   ['Palettes', 'palettes'],
-  ['Tilesets', 'tiles'],
+  ['Tile banks', 'banks'],
   ['Shapes', 'shapes'],
   ['Animations', 'animations'],
   ['Backgrounds', 'backgrounds'],
@@ -104,6 +104,9 @@ export function installAppMenu(win: BrowserWindow): void {
             accelerator: 'CommandOrControl+Alt+0',
             click: command('zoomActual'),
           },
+          { type: 'separator' },
+          // AI help with drawing, hidden until opened; see assist/drawer.js.
+          { label: 'Assist', accelerator: 'CommandOrControl+Alt+A', click: command('assist') },
           { type: 'separator' },
           { role: 'toggleDevTools' },
           { role: 'togglefullscreen' },

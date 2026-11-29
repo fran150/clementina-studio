@@ -268,7 +268,7 @@ function render() {
 }
 
 $('ovCreateTileset').onclick = () => {
-  showView('tiles');
+  showView('banks');
 };
 for (const [id, label, icon] of [
   ['ovPlaceholderNew', 'New placeholder', 'newItem'],

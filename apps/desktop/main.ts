@@ -7,11 +7,18 @@ import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, dialog } from 'electron';
 import type { StudioProject } from '../../packages/assets/index.js';
 import { installAppMenu } from './app-menu.js';
+import { installAssist } from './assist-ipc.js';
 import { installBuilder } from './builder-ipc.js';
 import { installCloseGuard } from './close-guard.js';
 import { adoptLoginShellPath } from './login-path.js';
 import { pageBridge } from './page-bridge.js';
-import { installProjectFiles, ProjectLocation, saveProject } from './project-files.js';
+import { LastProject } from './last-project.js';
+import {
+  installProjectFiles,
+  ProjectLocation,
+  readSelectedProject,
+  saveProject,
+} from './project-files.js';
 import { RecoveryStore } from './recovery.js';
 import { RecoverySession } from './recovery-session.js';
 
@@ -51,6 +58,7 @@ app.whenReady().then(() => {
   const win = createWindow();
   const askPage = pageBridge(win);
   const location = new ProjectLocation();
+  location.last = new LastProject(path.join(app.getPath('userData'), 'last-project.json'));
   const recovery = new RecoverySession(
     win,
     RecoveryStore.forProcess(path.join(app.getPath('userData'), 'recovery')),
@@ -74,6 +82,7 @@ app.whenReady().then(() => {
   installAppMenu(win);
   installProjectFiles(win, location);
   const stopEmulator = installBuilder(win, location);
+  installAssist(win, askPage);
 
   // Ctrl/Cmd+Q closes through the close guard on every platform, even while
   // the page has focus.
@@ -92,7 +101,20 @@ app.whenReady().then(() => {
   win.webContents.on('will-navigate', (event) => event.preventDefault());
 
   void win.loadFile(path.resolve(here, '../../../apps/desktop/editor.html'));
-  win.webContents.once('did-finish-load', () => void recovery.start());
+  // A recovered snapshot comes first; otherwise the project open when Studio
+  // last closed opens again.
+  win.webContents.once('did-finish-load', async () => {
+    if (await recovery.start()) return;
+    const last = await location.last?.read();
+    if (!last) return;
+    try {
+      const file = await readSelectedProject(last.path);
+      await askPage('reopen', file);
+      location.opened(file.path, file.kind);
+    } catch (error) {
+      void askPage('status', `Could not reopen ${last.path}: ${String(error)}`);
+    }
+  });
   win.on('closed', stopEmulator);
 });
 app.on('window-all-closed', () => app.quit());

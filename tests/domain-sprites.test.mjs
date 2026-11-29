@@ -20,6 +20,8 @@ import {
   animationTilesetId,
   clampOffset,
   frameAtTick,
+  shownTick,
+  travelShift,
   frameSprites,
   framesOnTileset,
   freshAnimationId,
@@ -162,4 +164,24 @@ test('playback loops through frames by their ticks', () => {
   const list = [1, 2, 3];
   moveItem(list, 0, 2);
   assert.deepEqual(list, [2, 3, 1]);
+});
+
+test('the preview shows the tick a slower screen would show', () => {
+  // 60 Hz: every tick shows.
+  assert.equal(shownTick(1000 / 60, 60), 1);
+  // 25 FPS: a screen frame lasts 40 ms, 2.4 ticks; ticks 1, 3 and 6 never show.
+  assert.deepEqual(
+    [0, 20, 39, 40, 79, 80, 120].map((ms) => shownTick(ms, 25)),
+    [0, 0, 0, 2, 2, 4, 7],
+  );
+  assert.equal(shownTick(1000, 30), 60);
+});
+
+test('travel wraps around the screen', () => {
+  assert.equal(travelShift(0, 60), 0);
+  assert.equal(travelShift(60, 60), 60);
+  assert.equal(travelShift(180, 60), -140);
+  assert.equal(travelShift(60, -60), -60);
+  assert.equal(travelShift(240, -60), 80);
+  assert.equal(travelShift(99, 0), 0);
 });

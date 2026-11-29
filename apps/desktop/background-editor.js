@@ -167,7 +167,7 @@ function render() {
 }
 
 $('bgCreateTileset').onclick = () => {
-  showView('tiles');
+  showView('banks');
 };
 // Left rail: the panels to pick from, then the tools. Right rail: the
 // selection's panel, then the flips and priority that the next stamp — or

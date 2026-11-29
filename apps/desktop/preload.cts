@@ -19,6 +19,16 @@ const studio = {
   opened: (path: string, kind: 'studio' | 'portable' = 'studio') =>
     ipcRenderer.invoke('project:opened', path, kind),
   newProject: () => ipcRenderer.invoke('project:new'),
+  // Reads the open project again after its files changed on disk.
+  reload: () => ipcRenderer.invoke('project:reload'),
+  // The open project's files changed on disk: an agent, the CLI or another editor wrote them.
+  onProjectChanged: (listener: (files: string[]) => void) => {
+    ipcRenderer.on('project:changed', (_event, files: string[]) => listener(files));
+  },
+  // Assist: the MCP server for the user's agent, always on while the window
+  // is open (assist-ipc.ts).
+  assistAgentInfo: () => ipcRenderer.invoke('assist:agent-info'),
+  assistNewToken: () => ipcRenderer.invoke('assist:new-token'),
   save: (project: unknown, saveAs: boolean) => ipcRenderer.invoke('project:save', project, saveAs),
   // Whether the project has unsaved edits, for the window's edited indicator.
   edited: (edited: boolean) => ipcRenderer.send('project:edited', edited),

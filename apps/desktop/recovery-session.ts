@@ -29,9 +29,10 @@ export class RecoverySession {
   ) {}
 
   /** Offers back any snapshot left by a Studio that is no longer running, then starts keeping this one's. */
-  async start() {
+  async start(): Promise<boolean> {
+    let recovered = false;
     try {
-      await this.offerSnapshots();
+      recovered = await this.offerSnapshots();
     } catch (error) {
       await dialog.showMessageBox(this.win, {
         type: 'error',
@@ -47,6 +48,7 @@ export class RecoverySession {
             void this.askPage('status', 'Recovery snapshot failed: ' + String(error));
         });
     }, CHECK_EVERY);
+    return recovered;
   }
 
   /** Stops keeping snapshots and removes this window's, as it closes on purpose. */
@@ -59,7 +61,8 @@ export class RecoverySession {
 
   // Asks about each abandoned snapshot: Recover opens it as an unsaved project
   // (and stops asking), Discard removes it, Later leaves it for next time.
-  private async offerSnapshots() {
+  /** Whether a snapshot was recovered. */
+  private async offerSnapshots(): Promise<boolean> {
     for (const name of await this.store.candidates()) {
       if (RecoveryStore.ownerRunning(name)) continue; // Leave running sessions' snapshots alone.
       const result = await dialog.showMessageBox(this.win, {
@@ -80,8 +83,9 @@ export class RecoverySession {
       await this.askPage('recover', project);
       await this.store.save(project);
       await this.store.remove(name);
-      break;
+      return true;
     }
+    return false;
   }
 
   // Writes a snapshot once the project has stopped changing, or has kept

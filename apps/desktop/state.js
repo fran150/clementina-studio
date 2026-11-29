@@ -12,6 +12,8 @@ import {
   BLACK_PALETTE,
 } from './domain/palettes.js';
 import { newTileset } from './domain/tilesets.js';
+import { loadedDrawing, storedDrawing } from './domain/drawings.js';
+import { packDrawings } from './domain/tilepack.js';
 
 // The data model's own operations live in domain/; these re-exports keep the
 // names the editors import from here. See docs/model.md.
@@ -38,7 +40,13 @@ export let paletteLibrary = [],
 export let builderSettings = { folder: 'ASSETS', checks: true, slots: [], include: [] };
 export let currentView = 'tiles',
   shapes = [],
-  animations = [];
+  animations = [],
+  // Rough per-frame drawings for animations, one guide per animation.
+  guides = [],
+  // Pictures drawn pixel by pixel before anything becomes tiles.
+  drawings = [],
+  // Pictures drawings show as references, by id: {id, name, mime, data}.
+  referenceImages = [];
 // Audio: instruments are what songs' notes play; see docs/audio.md.
 export let instruments = [],
   sounds = [],
@@ -70,6 +78,8 @@ export const setShapes = (v) => (shapes = v);
 export const setAnimations = (v) => (animations = v);
 export const setSounds = (v) => (sounds = v);
 export const setSongs = (v) => (songs = v);
+export const setDrawings = (v) => (drawings = v);
+export const setReferenceImages = (v) => (referenceImages = v);
 
 // ===== Palettes and bank configs =====
 // Nothing binds a palette to a bank except a config, so every color question
@@ -153,6 +163,9 @@ export function clearProject() {
   backgrounds = [];
   overlays = [];
   animations = [];
+  guides = [];
+  drawings = [];
+  referenceImages = [];
   shapes = [];
   shapeIndex = 0;
   animationIndex = 0;
@@ -163,8 +176,38 @@ export function clearProject() {
   builderSettings = emptyBuilderSettings();
   playing = false;
 }
+// ===== tile banks =====
+// A tileset that drawings pack into is made from them: every time the project
+// is read (to save, to build, or to compare for unsaved changes) the packed
+// tilesets are made again, keeping each tile's number. A hand-drawn tileset
+// no drawing names stays as it is.
+
+/** The last packing of each tileset drawings pack into, by tileset id. */
+export const packResults = new Map();
+/** The drawings packed into tileset `id`, in project order. */
+export const bankDrawings = (id) => drawings.filter((d) => d.tileset === id);
+/** Whether drawings can pack into a tileset: some already do, or it is blank. */
+export const packable = (t) => bankDrawings(t.id).length > 0 || t.chr.every((v) => !v);
+/** Packs every tileset drawings name, in place; returns the results by tileset id. */
+export function syncPackedTilesets() {
+  packResults.clear();
+  for (const t of tilesets) {
+    const list = bankDrawings(t.id);
+    if (!list.length) continue;
+    const result = packDrawings(t, list);
+    if (!result.errors.length) {
+      t.bpp = 3;
+      t.chr = result.tileset.chr;
+      t.tilePaletteBanks = result.tileset.tilePaletteBanks;
+    }
+    packResults.set(t.id, result);
+  }
+  return packResults;
+}
+
 /** A copy of the project as saved to disk. */
 export function studioProject() {
+  syncPackedTilesets();
   return {
     paletteLibrary: structuredClone(paletteLibrary),
     paletteConfigs: structuredClone(paletteConfigs),
@@ -174,6 +217,13 @@ export function studioProject() {
     overlays: structuredClone(overlays),
     shapes: structuredClone(shapes),
     animations: structuredClone(animations),
+    // A deleted animation's guide goes with it.
+    guides: structuredClone(guides.filter((g) => animations.some((a) => a.id === g.animationId))),
+    drawings: drawings.map(storedDrawing),
+    // An image no frame shows any more goes with the save.
+    referenceImages: referenceImages.filter((i) =>
+      drawings.some((d) => d.frames.some((f) => f.reference?.image === i.id)),
+    ),
     builder: structuredClone(builderSettings),
     instruments: structuredClone(instruments),
     sounds: structuredClone(sounds),
@@ -190,6 +240,9 @@ export function loadProject(p) {
   backgrounds = structuredClone(p.backgrounds ?? []);
   overlays = structuredClone(p.overlays ?? []);
   animations = structuredClone(p.animations ?? []);
+  guides = structuredClone(p.guides ?? []);
+  drawings = (p.drawings ?? []).map(loadedDrawing);
+  referenceImages = structuredClone(p.referenceImages ?? []);
   shapes = structuredClone(p.shapes ?? []);
   instruments = structuredClone(p.instruments ?? []);
   sounds = structuredClone(p.sounds ?? []);
@@ -235,6 +288,24 @@ export const projectParts = {
     get: () => animations,
     set: (v) => {
       animations = v;
+    },
+  },
+  guides: {
+    get: () => guides,
+    set: (v) => {
+      guides = v;
+    },
+  },
+  references: {
+    get: () => referenceImages,
+    set: (v) => {
+      referenceImages = v;
+    },
+  },
+  drawings: {
+    get: () => drawings,
+    set: (v) => {
+      drawings = v;
     },
   },
   backgrounds: {

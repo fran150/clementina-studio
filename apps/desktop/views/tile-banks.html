@@ -1,0 +1,36 @@
+<section id="tileBanks" class="studioEditor" hidden>
+  <aside class="tbLibrary studioDock studioDockLeft">
+    <h2>Tile banks</h2>
+    <div id="tbActions" class="assetToolbar"></div>
+    <div id="tbList" role="listbox" aria-label="Tile banks"></div>
+    <p>Double-click a bank to rename it.</p>
+  </aside>
+  <main class="studioMain">
+    <div id="tbEmpty" class="studioEmpty" role="status">
+      <p>
+        No tile banks yet. A tile bank is one set of 256 tiles the machine loads. Studio fills it
+        from the drawings you pack into it.
+      </p>
+      <div class="studioEmptyActions"><button id="tbEmptyNew">New tile bank</button></div>
+    </div>
+    <div id="tbWork">
+      <div class="tbTop">
+        <strong id="tbTitle"></strong>
+        <span id="tbCount"></span>
+      </div>
+      <div class="tbBody">
+        <div class="tbGridWrap">
+          <canvas id="tbGrid" aria-label="The bank's 256 tiles"></canvas>
+        </div>
+        <div class="tbSide">
+          <h3>Tile</h3>
+          <p id="tbTileInfo" class="tbHint"></p>
+          <h3>Drawings in this bank</h3>
+          <p id="tbBankNote" class="tbHint"></p>
+          <div id="tbDrawings" class="tbDrawings"></div>
+        </div>
+      </div>
+    </div>
+    <div id="tbStatus"></div>
+  </main>
+</section>

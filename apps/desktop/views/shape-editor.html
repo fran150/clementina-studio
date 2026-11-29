@@ -31,7 +31,7 @@
       <p id="scEmptyMessage"></p>
       <div class="studioEmptyActions">
         <button id="scEmptyNew">New shape</button
-        ><button id="scEmptyTileset">Go to Tilesets</button>
+        ><button id="scEmptyTileset">Go to Tile banks</button>
       </div>
     </div>
     <div class="scTop">
@@ -89,7 +89,8 @@
       <canvas id="scCanvas" tabindex="0" aria-label="Sprite composition canvas"></canvas>
       <aside id="scPreview" class="canvasPreview">
         <strong>Preview</strong><canvas id="scMini" width="144" height="112"></canvas
-        ><span id="scMiniSize"></span>
+        ><span id="scMiniSize"></span><span class="scNativeLabel">1× (real size)</span
+        ><canvas id="scNative" width="16" height="16" aria-label="Shape at 1× size"></canvas>
       </aside>
     </div>
     <div id="scStatus"></div>

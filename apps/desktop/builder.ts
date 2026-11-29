@@ -2,7 +2,7 @@
 // project folder (clementina.yaml, one JSON file per asset, and for a new
 // folder a starter assembly program), and reads such folders back. All
 // validation, encoding and assembly belongs to the SDK.
-import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, readdir, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildProject, planAssetBuild } from '@clementina/build';
 import {
@@ -15,7 +15,20 @@ import {
   type ProjectAssetsBuild,
 } from '@clementina/project';
 import { loadProject, saveProject } from '@clementina/project/node';
-import { validateProject, type StudioProject } from '../../packages/assets/index.js';
+import {
+  decodeDrawing,
+  decodeGuide,
+  drawingFileName,
+  encodeDrawing,
+  encodeGuide,
+  guideFileName,
+  validateStudioProject,
+  type Drawing,
+  type ReferenceImage,
+  REFERENCE_TYPES,
+  type Guide,
+  type StudioProject,
+} from '../../packages/assets/index.js';
 
 // A new folder's program loads at LOAD_ADDRESS and may use RAM up to RAM_END;
 // link.cfg's RAM area and the manifest's loadAddress both come from these.
@@ -217,8 +230,118 @@ export async function readPortableStudioProject(root: string) {
     ...toStudioProjectV2(portable.assets),
     builder: builderSettings(portable.manifest.build),
   };
-  validateProject(project);
+  const animations = new Set(project.animations.map((a) => a.id));
+  project.guides = (await readGuideFiles(root)).filter((g) => animations.has(g.animationId));
+  project.drawings = await readDrawingFiles(root);
+  project.referenceImages = await readReferenceFiles(root);
+  validateStudioProject(project);
   return { portable, project };
+}
+
+const DRAWINGS = 'assets/drawings';
+/** The drawings kept in a portable folder's assets/drawings; none when it has no such folder. */
+export async function readDrawingFiles(root: string): Promise<Drawing[]> {
+  let names: string[];
+  try {
+    names = await readdir(join(root, DRAWINGS));
+  } catch {
+    return [];
+  }
+  const drawings: Drawing[] = [];
+  for (const name of names.filter((n) => n.endsWith('.drawing.json')).sort())
+    drawings.push(decodeDrawing(await readFile(join(root, DRAWINGS, name), 'utf8')));
+  return drawings;
+}
+/** Writes the project's drawings into assets/drawings and removes drawing files it no longer has. */
+export async function writeDrawingFiles(root: string, drawings: Drawing[]) {
+  const keep = new Set(drawings.map((d) => drawingFileName(d)));
+  if (drawings.length) await mkdir(join(root, DRAWINGS), { recursive: true });
+  for (const d of drawings) await writeFile(join(root, drawingFileName(d)), encodeDrawing(d));
+  let names: string[] = [];
+  try {
+    names = await readdir(join(root, DRAWINGS));
+  } catch {
+    return;
+  }
+  for (const name of names)
+    if (name.endsWith('.drawing.json') && !keep.has(`${DRAWINGS}/${name}`))
+      await unlink(join(root, DRAWINGS, name));
+}
+
+const REFERENCES = 'assets/drawings/references';
+/** A reference image's file, relative to the references folder. */
+const referenceFile = (i: ReferenceImage) => `${i.id}.${REFERENCE_TYPES[i.mime]}`;
+/** The reference images in a portable folder's assets/drawings/references. */
+export async function readReferenceFiles(root: string): Promise<ReferenceImage[]> {
+  let names: string[];
+  try {
+    names = await readdir(join(root, REFERENCES));
+  } catch {
+    return [];
+  }
+  const mimes = Object.fromEntries(Object.entries(REFERENCE_TYPES).map(([m, e]) => [e, m]));
+  const images: ReferenceImage[] = [];
+  for (const name of names.sort()) {
+    const dot = name.lastIndexOf('.'),
+      mime = mimes[name.slice(dot + 1).toLowerCase()];
+    if (dot < 1 || !mime) continue;
+    const data = (await readFile(join(root, REFERENCES, name))).toString('base64');
+    images.push({ id: name.slice(0, dot), name, mime, data });
+  }
+  return images;
+}
+/** Writes the reference images into assets/drawings/references, removing ones no longer used. */
+export async function writeReferenceFiles(root: string, images: ReferenceImage[]) {
+  const keep = new Set(images.map(referenceFile));
+  if (images.length) await mkdir(join(root, REFERENCES), { recursive: true });
+  for (const i of images) {
+    const file = join(root, REFERENCES, referenceFile(i)),
+      bytes = Buffer.from(i.data, 'base64');
+    // Images don't change once imported, so only new ones are written.
+    try {
+      if ((await readFile(file)).equals(bytes)) continue;
+    } catch {
+      // Not there yet.
+    }
+    await writeFile(file, bytes);
+  }
+  let names: string[] = [];
+  try {
+    names = await readdir(join(root, REFERENCES));
+  } catch {
+    return;
+  }
+  for (const name of names) if (!keep.has(name)) await unlink(join(root, REFERENCES, name));
+}
+
+const GUIDES = 'assets/guides';
+/** The guides kept in a portable folder's assets/guides; none when it has no such folder. */
+export async function readGuideFiles(root: string): Promise<Guide[]> {
+  let names: string[];
+  try {
+    names = await readdir(join(root, GUIDES));
+  } catch {
+    return [];
+  }
+  const guides: Guide[] = [];
+  for (const name of names.filter((n) => n.endsWith('.guide.json')).sort())
+    guides.push(decodeGuide(await readFile(join(root, GUIDES, name), 'utf8')));
+  return guides;
+}
+/** Writes the project's guides into assets/guides and removes guide files it no longer has. */
+export async function writeGuideFiles(root: string, guides: Guide[]) {
+  const keep = new Set(guides.map((g) => guideFileName(g)));
+  if (guides.length) await mkdir(join(root, GUIDES), { recursive: true });
+  for (const g of guides) await writeFile(join(root, guideFileName(g)), encodeGuide(g));
+  let names: string[] = [];
+  try {
+    names = await readdir(join(root, GUIDES));
+  } catch {
+    return;
+  }
+  for (const name of names)
+    if (name.endsWith('.guide.json') && !keep.has(`${GUIDES}/${name}`))
+      await unlink(join(root, GUIDES, name));
 }
 /** An asset the folder's clementina.yaml lists but the Studio project doesn't hold. */
 export type RemovedAsset = { kind: string; id: string; name: string };
@@ -296,6 +419,9 @@ async function writeStudioProject(
     await writeFile(join(root, 'link.cfg'), STARTER_LINK_CFG, { flag: 'wx' });
   }
   await saveProject(root, project);
+  await writeGuideFiles(root, studio.guides ?? []);
+  await writeDrawingFiles(root, studio.drawings ?? []);
+  await writeReferenceFiles(root, studio.referenceImages ?? []);
   return project;
 }
 /** Saves, then builds. Returns undefined when the save was declined. */

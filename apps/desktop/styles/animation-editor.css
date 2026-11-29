@@ -20,9 +20,48 @@
   font-size: 13px;
 }
 #anBody {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
+}
+/* The 1× view: the middle of the screen at one pixel per pixel, so a pose is
+   judged at the size a player sees it, not zoomed. */
+#anNativeBox {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  margin: 0;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  pointer-events: none;
+}
+#anNative {
+  display: block;
+  width: 160px;
+  height: 100px;
+  image-rendering: pixelated;
+}
+#anNativeBox figcaption {
+  font-size: 10px;
+  color: var(--text-dim);
+  text-align: right;
+}
+.anTransportGap {
+  flex: 1;
+}
+#anTransport label {
+  font-size: 11px;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+#anTravel {
+  width: 56px;
 }
 #anPreviewCol {
   flex: 1;
@@ -151,4 +190,40 @@
 .anFrameNumber {
   margin: 0;
   color: var(--text);
+}
+
+/* The guide layer's tools: one swatch per stroke kind, then erase and clear. */
+.anGuideTools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.anGuideTools[hidden] {
+  display: none;
+}
+.anGuideTools label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+#anGuideKinds {
+  display: inline-flex;
+  gap: 3px;
+}
+.anGuideKind {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: var(--guide);
+  border: 2px solid transparent;
+}
+.anGuideKind.on {
+  border-color: var(--ink);
+  outline: 1px solid #000;
+}
+#anCanvas.guiding {
+  cursor: crosshair;
 }

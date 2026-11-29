@@ -15,17 +15,21 @@
     <link rel="stylesheet" href="styles/palette-library.css" />
     <link rel="stylesheet" href="styles/animation-editor.css" />
     <link rel="stylesheet" href="styles/shape-editor.css" />
+    <link rel="stylesheet" href="styles/drawing-editor.css" />
+    <link rel="stylesheet" href="styles/tile-banks.css" />
     <link rel="stylesheet" href="styles/audio-shared.css" />
     <link rel="stylesheet" href="styles/sound-editor.css" />
     <link rel="stylesheet" href="styles/music-editor.css" />
     <link rel="stylesheet" href="styles/builder-editor.css" />
+    <link rel="stylesheet" href="styles/assist.css" />
   </head>
   <body>
     <aside id="workflowNav">
       <div class="brand">CLEMENTINA STUDIO</div>
       <div class="navGroup">GRAPHICS</div>
       <button data-view="palettes" title="Palettes (Ctrl/Cmd+1)">Palettes</button
-      ><button data-view="tiles" title="Tilesets (Ctrl/Cmd+2)">Tilesets</button
+      ><button data-view="drawings" title="Drawings">Drawings</button
+      ><button data-view="banks" title="Tile banks (Ctrl/Cmd+2)">Tile banks</button
       ><button data-view="shapes" title="Shapes (Ctrl/Cmd+3)">Shapes</button
       ><button data-view="animations" title="Animations (Ctrl/Cmd+4)">Animations</button
       ><button data-view="backgrounds" title="Backgrounds (Ctrl/Cmd+5)">Backgrounds</button
@@ -55,16 +59,27 @@
         </label>
         <div class="spacer"></div>
       </header>
+      <div id="diskChanged" class="diskChanged" role="alert" hidden>
+        <span id="diskChangedText"></span>
+        <button id="diskReload">Reload</button><button id="diskDismiss">Keep mine</button>
+      </div>
+      <div id="assistChanged" class="diskChanged assistChanged" role="status" hidden>
+        <span id="assistChangedText"></span>
+        <button id="assistChangedUndo">Undo</button><button id="assistChangedOk">OK</button>
+      </div>
 
       <!-- include builder-editor.html -->
       <!-- include music-editor.html -->
       <!-- include sound-editor.html -->
       <!-- include shape-editor.html -->
+      <!-- include drawing-editor.html -->
+      <!-- include tile-banks.html -->
       <!-- include animation-editor.html -->
       <!-- include palette-library.html -->
       <!-- include background-editor.html -->
       <!-- include overlay-editor.html -->
       <!-- include tileset-editor.html -->
+      <!-- include assist-drawer.html -->
       <footer>
         <span id="status">Ready.</span><span id="viewStatus"></span><span id="dirty"></span>
       </footer>

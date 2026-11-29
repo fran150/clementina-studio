@@ -17,6 +17,8 @@ import * as backgrounds from './background-editor.js';
 import * as palettes from './palette-library.js';
 import * as animations from './animation-editor.js';
 import * as shapes from './shape-editor.js';
+import * as drawingsEditor from './drawing-editor.js';
+import * as tileBanks from './tile-banks.js';
 import * as audio from './audio-shared.js';
 import * as sounds from './sound-editor.js';
 import * as music from './music-editor.js';
@@ -42,6 +44,8 @@ for (const exports of [
   palettes,
   animations,
   shapes,
+  drawingsEditor,
+  tileBanks,
   audio,
   sounds,
   music,

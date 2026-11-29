@@ -89,3 +89,23 @@ export function frameAtTick(frames, tick) {
   }
   return index;
 }
+
+/**
+ * The 60 Hz tick the screen shows `ms` into playback, when it updates `fps`
+ * times a second: a 25 FPS video client shows the tick current at each of its
+ * frames, so some ticks never reach the screen.
+ */
+export function shownTick(ms, fps = 60) {
+  const shownMs = fps >= 60 ? ms : (Math.floor((ms * fps) / 1000) * 1000) / fps;
+  return Math.floor((shownMs * 60) / 1000);
+}
+
+/**
+ * How far a shape moving `pxPerSecond` has travelled by tick `tick`, wrapped
+ * to stay on the 320-pixel screen around its centre (-160 to 159).
+ */
+export function travelShift(tick, pxPerSecond) {
+  if (!pxPerSecond) return 0;
+  const x = Math.round((tick * pxPerSecond) / 60);
+  return ((((x + 160) % 320) + 320) % 320) - 160;
+}

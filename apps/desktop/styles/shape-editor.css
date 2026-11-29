@@ -206,3 +206,13 @@
   height: 32px;
   padding: 3px;
 }
+
+/* The Preview panel's 1× copy: the shape one pixel per pixel. */
+.scNativeLabel {
+  display: block;
+  margin-top: 6px;
+}
+#scNative {
+  display: block;
+  image-rendering: pixelated;
+}

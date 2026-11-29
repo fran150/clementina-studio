@@ -11,7 +11,14 @@ import {
 } from '../domain/animations.js';
 import { $ } from '../dom.js';
 import { clampIndex } from '../domain/assets.js';
-import { frameIndex, setFrameIndex, setPlaying, shapes, tilesetById } from '../state.js';
+import {
+  guideOf,
+  guideStrokes,
+  insertGuideFrames,
+  moveGuideFrame,
+  removeGuideFrame,
+} from '../domain/guides.js';
+import { frameIndex, guides, setFrameIndex, setPlaying, shapes, tilesetById } from '../state.js';
 import { setStatus } from '../status.js';
 import { StudioShell } from '../studio-shell.js';
 import { animationTileset, currentAnimation, currentFrame, edit } from './model.js';
@@ -37,6 +44,7 @@ export function frameActions({ render }) {
     if (!a || a.frames.length < 2) return false;
     edit('Delete a frame', () => {
       a.frames.splice(frameIndex, 1);
+      removeGuideFrame(guideOf(guides, a.id), frameIndex);
       setFrameIndex(clampIndex(a.frames, frameIndex));
     });
     return true;
@@ -70,6 +78,7 @@ export function frameActions({ render }) {
     }
     edit('Paste frames', () => {
       a.frames.splice(frameIndex + 1, 0, ...frames);
+      insertGuideFrames(guideOf(guides, a.id), frameIndex + 1, frames.length);
       setFrameIndex(frameIndex + frames.length);
     });
     return true;
@@ -79,6 +88,8 @@ export function frameActions({ render }) {
     const a = currentAnimation();
     if (!a || a.frames.length >= MAX_FRAMES || !currentFrame()) return;
     edit('Duplicate a frame', () => {
+      const guide = guideOf(guides, a.id);
+      insertGuideFrames(guide, frameIndex + 1, 1, [{ strokes: guideStrokes(guide, frameIndex) }]);
       a.frames.splice(frameIndex + 1, 0, structuredClone(currentFrame()));
       setFrameIndex(frameIndex + 1);
     });
@@ -97,6 +108,7 @@ export function frameActions({ render }) {
     if (!a || from === to || to < 0 || to >= a.frames.length) return;
     edit('Reorder frames', () => {
       moveItem(a.frames, from, to);
+      moveGuideFrame(guideOf(guides, a.id), from, to);
       setFrameIndex(to);
     });
   }

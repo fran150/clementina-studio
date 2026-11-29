@@ -184,7 +184,7 @@ originPresets();
 
 // ===== the shape library =====
 shapeLibrary();
-$('scEmptyTileset').onclick = () => showView('tiles');
+$('scEmptyTileset').onclick = () => showView('banks');
 
 // ===== the canvas size =====
 $('scUnits').onchange = () => {

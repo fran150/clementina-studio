@@ -1,5 +1,7 @@
 // The studio's frame: the config picker, project commands, the application
 // menu and view switching. The editors attach to it.
+import { toggleAssist } from './assist/drawer.js';
+import { runAssistTool } from './assist/tools.js';
 import { $, editingText } from './dom.js';
 import { ProjectHistory } from './history.js';
 import {
@@ -102,6 +104,7 @@ $('nativeOpen').onclick = () =>
     restoreStudioProject(file.project, file.name);
     await window.studio.opened(file.path, file.kind);
     if (file.kind === 'portable') setBuilderFolder(file.root);
+    restoreUi();
     setStatus('Opened ' + file.name);
   });
 export async function nativeSave(saveAs) {
@@ -141,6 +144,10 @@ function runCommand(command) {
     if (!document.querySelector('dialog[open]')) showView(command.slice(5));
     return;
   }
+  if (command === 'assist') {
+    toggleAssist();
+    return;
+  }
   if (command === 'undo' || command === 'redo') {
     if (editingText()) document.execCommand(command);
     else if (!document.querySelector('dialog[open]')) ProjectHistory[command]();
@@ -158,12 +165,87 @@ const pageRequests = {
     restoreStudioProject(project);
     markDirty();
   },
+  reopen: (file) => {
+    restoreStudioProject(file.project, file.name);
+    if (file.kind === 'portable') setBuilderFolder(file.root);
+    restoreUi();
+    setStatus('Reopened ' + file.name);
+  },
   status: (text) => setStatus(text),
+  // An agent's tool call, through Studio's MCP server.
+  assistTool: (request) => runAssistTool(request),
 };
 window.studio?.onRequest?.((name, arg) => pageRequests[name](arg));
 
+// ===== files changed on disk =====
+// An agent, the CLI or another editor wrote the open project's files. Studio
+// offers to read them again rather than keep, and later save, its older copy.
+function showDiskChanged(files) {
+  const named =
+    files.slice(0, 3).join(', ') + (files.length > 3 ? ` and ${files.length - 3} more` : '');
+  $('diskChangedText').textContent =
+    `${named} changed on disk.` +
+    (dirty ? ' Reloading discards your unsaved changes.' : ' Reload to see the new version.');
+  $('diskChanged').hidden = false;
+}
+$('diskDismiss').onclick = () => ($('diskChanged').hidden = true);
+$('diskReload').onclick = () =>
+  studioAction(async () => {
+    const file = await window.studio.reload();
+    $('diskChanged').hidden = true;
+    if (!file) return;
+    restoreStudioProject(file.project, file.name);
+    if (file.kind === 'portable') setBuilderFolder(file.root);
+    setStatus('Reloaded ' + file.name + ' from disk');
+  });
+window.studio?.onProjectChanged?.(showDiskChanged);
+newProject.after(() => ($('diskChanged').hidden = true));
+
+// ===== where the user was =====
+// The open view and, per project, the bank config previewing it, so a
+// reopened project looks the way it did. Kept in this browser profile only;
+// losing it costs nothing.
+const UI_KEY = 'studio.ui';
+let projectName = '';
+function readUi() {
+  try {
+    return JSON.parse(localStorage.getItem(UI_KEY) ?? '{}') ?? {};
+  } catch {
+    return {};
+  }
+}
+function writeUi(change) {
+  try {
+    const ui = readUi();
+    change(ui);
+    localStorage.setItem(UI_KEY, JSON.stringify(ui));
+  } catch {
+    // Only a convenience.
+  }
+}
+restoreStudioProject.after((_p, name = '') => (projectName = name));
+newProject.after(() => (projectName = ''));
+/** Shows the view and config the user last had for this project. */
+function restoreUi() {
+  const ui = readUi(),
+    config = ui.configs?.[projectName];
+  if (config && paletteConfigs.some((c) => c.id === config)) {
+    setActiveConfigId(config);
+    redrawAll();
+  }
+  if (ui.view && document.querySelector(`[data-view="${ui.view}"]`)) showView(ui.view);
+}
+function rememberConfig() {
+  if (projectName)
+    writeUi((ui) => {
+      ui.configs = { ...ui.configs, [projectName]: activeConfigId };
+    });
+}
+$('configPicker').addEventListener('change', rememberConfig);
+
 // ===== views =====
 showView.after((view) => {
+  writeUi((ui) => (ui.view = view));
   StudioShell.selectView(view);
   setCurrentView(view);
   setPlaying(false);
@@ -183,5 +265,6 @@ document
 // The editors attach to the shell and add to showView, so boot after them.
 export function bootStudio() {
   newProject();
-  showView('tiles');
+  const view = readUi().view;
+  showView(view && document.querySelector(`[data-view="${view}"]`) ? view : 'drawings');
 }

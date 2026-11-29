@@ -20,7 +20,25 @@
   <main class="studioMain">
     <div class="anTop">
       <div class="studioBarStart"><strong id="anGroupTitle"></strong></div>
-      <div class="studioBarEnd"></div>
+      <div class="studioBarEnd">
+        <span id="anGuideTools" class="anGuideTools" hidden>
+          <span id="anGuideKinds" role="group" aria-label="Guide stroke kind"></span
+          ><button id="anGuideErase" aria-pressed="false" title="Erase a stroke">Erase</button
+          ><button id="anGuideClear" title="Clear this frame’s guide">Clear</button>
+          <label title="Show the frames before and after, faintly"
+            ><input id="anGuideOnion" type="checkbox" checked /> Onion</label
+          ><label title="Hide the frames’ shapes and play the guides alone"
+            ><input id="anGuideOnly" type="checkbox" /> Guides only</label
+          >
+        </span>
+        <button
+          id="anGuideToggle"
+          aria-pressed="false"
+          title="Guide layer: draw a rough pose for each frame. Red is the near side, blue the far side, white the body, yellow the ground and props."
+        >
+          Guide
+        </button>
+      </div>
     </div>
     <div id="anEmpty" class="studioEmpty" role="status">
       <p id="anEmptyMessage"></p>
@@ -40,10 +58,31 @@
           title="Drag the pose to adjust this frame’s offset"
         ></canvas>
       </div>
+      <figure
+        id="anNativeBox"
+        title="The middle of the screen at its real size, one pixel per pixel"
+      >
+        <canvas id="anNative" width="160" height="100" aria-label="Animation at 1× size"></canvas>
+        <figcaption>1×</figcaption>
+      </figure>
     </div>
     <div id="anTransport">
       <button id="anPrevious"></button><button id="anPlay" aria-pressed="false"></button
       ><button id="anNext"></button><span id="anFrameCounter"></span>
+      <span class="anTransportGap"></span>
+      <label
+        title="How often the screen updates. The video client shows 25 frames a second by default, so some 60 Hz ticks never show."
+        >Screen
+        <select id="anClientFps" aria-label="Screen updates per second">
+          <option value="60">60 Hz (every tick)</option>
+          <option value="30">30 FPS</option>
+          <option value="25" selected>25 FPS (video client)</option>
+        </select></label
+      ><label
+        title="Moves the shape across the screen while it plays, to check feet don't slide. Negative moves left."
+        >Travel
+        <input id="anTravel" type="number" min="-240" max="240" step="5" value="0" /> px/s</label
+      >
     </div>
     <div id="anTimeline" role="listbox" aria-label="Animation frames"></div>
     <div id="anStatus"></div>

@@ -172,3 +172,29 @@ header .sep,
 header .lbl {
   display: none;
 }
+
+/* The open project's files changed on disk: a note floating over the top
+   right, so the editors keep their height. */
+.diskChanged {
+  position: fixed;
+  top: 52px;
+  right: 16px;
+  z-index: 50;
+  max-width: 560px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #3a3320;
+  color: var(--text);
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  font-size: 12px;
+  box-shadow: 0 4px 16px #0008;
+}
+.diskChanged[hidden] {
+  display: none;
+}
+.diskChanged span {
+  flex: 1;
+}

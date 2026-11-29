@@ -10,7 +10,14 @@ type PageRequests = {
   snapshot: [undefined, { dirty: boolean; project: StudioProject }];
   projectJson: [undefined, string];
   recover: [StudioProject, void];
+  /** Opens the project Studio had open when it last closed. */
+  reopen: [
+    { kind: 'studio' | 'portable'; name: string; root?: string; project: StudioProject },
+    void,
+  ];
   status: [string, void];
+  /** Runs one of Assist's tools (assist/tools.js); a drawing tool changes the project as one undo step. */
+  assistTool: [{ name: string; args: Record<string, unknown> }, unknown];
 };
 
 /** Asks the page a question and resolves with its answer. */

@@ -8,9 +8,10 @@ import { frameSprites, shapeById } from './model.js';
 
 /**
  * Paints `frame` on `canvas` as the 320 × 200 screen, its origin at the
- * center, scaled by `zoom` about the center.
+ * center, scaled by `zoom` about the center, and moved `shiftX` pixels
+ * sideways (the preview's travel).
  */
-export function paintFrame(canvas, frame, zoom = 1) {
+export function paintFrame(canvas, frame, zoom = 1, shiftX = 0) {
   const ctx = canvas.getContext('2d'),
     scale = canvas.width / 320;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -40,7 +41,7 @@ export function paintFrame(canvas, frame, zoom = 1) {
           const ink = placedPixel(source, sprite, x, y);
           if (ink) {
             ctx.fillStyle = css565(bankColor(sprite.paletteBank, ink));
-            ctx.fillRect(160 + sprite.x + x, 100 + sprite.y + y, 1, 1);
+            ctx.fillRect(160 + shiftX + sprite.x + x, 100 + sprite.y + y, 1, 1);
           }
         }
 }

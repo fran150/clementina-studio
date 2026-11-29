@@ -1,0 +1,98 @@
+/* Assist's drawer: a panel over the right edge of the workspace, so opening
+   it never changes an editor's layout. It starts below the editors' top bars,
+   so their Assist button stays in reach to close it. */
+.assistDrawer {
+  position: fixed;
+  top: 140px;
+  right: 0;
+  bottom: 24px;
+  z-index: 40;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  overflow-y: auto;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  box-shadow: -6px 0 18px #0008;
+  font-size: 12px;
+}
+.assistDrawer[hidden],
+.assistPanel[hidden],
+.assistRow[hidden] {
+  display: none;
+}
+.assistHead,
+.assistRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.assistHead strong {
+  flex: 1;
+  color: var(--ink);
+  letter-spacing: 0.08em;
+}
+.assistRow select,
+.assistRow input[type='password'] {
+  flex: 1;
+  min-width: 0;
+}
+.assistPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.assistPanel p {
+  margin: 0;
+}
+.assistDim {
+  color: var(--text-dim);
+}
+.assistDrawer textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+.assistTitle {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.assistChanges {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.assistChange {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+/* Below the files-changed banner when both show. */
+.diskChanged:not([hidden]) ~ .assistChanged {
+  top: 100px;
+}
+
+/* The Assist button at the end of an editor's top bar. */
+.assistButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 6px;
+}
+
+/* The Assist button with the project's file buttons, set apart from them. */
+#workflowNav .navProject .assistNavButton {
+  margin-left: 8px;
+}

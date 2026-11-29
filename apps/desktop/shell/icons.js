@@ -20,6 +20,9 @@ export const icons = Object.freeze({
     '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-6 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/>',
   ),
   overlay: c('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M6 8h5M15 8h3M6 16h12"/>'),
+  drawing: c(
+    '<rect x="3" y="3" width="18" height="18"/><path d="M3 15l5-5 4 4 3-3 6 6"/><circle cx="16" cy="8" r="1.5"/>',
+  ),
   shape: c('<path d="M9 3h6v5H9zM6 8h12v7H6zM7 15h4v6H7zM13 15h4v6h-4z"/>'),
   animation: c(
     '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M16 4v16"/><path d="M3 9h5M16 9h5M3 15h5M16 15h5"/>',
@@ -115,6 +118,29 @@ export const icons = Object.freeze({
   ),
   settings:
     '<path d="M3 6h20M3 13h20M3 20h20"/><rect x="7" y="3" width="4" height="6" fill="var(--panel)"/><rect x="16" y="10" width="4" height="6" fill="var(--panel)"/><rect x="8" y="17" width="4" height="6" fill="var(--panel)"/>',
+  // Assist: AI help with drawing (a pencil with a spark).
+  assist: c(
+    '<path d="M4 20l1-4L15 6l3 3L8 19z"/><path d="M13 8l3 3"/><path d="M19 2v4M17 4h4M20 12v3M18.5 13.5h3"/>',
+  ),
+  reference: c(
+    '<rect x="2" y="3" width="14" height="12" rx="1" stroke-dasharray="2 2"/><rect x="7" y="8" width="15" height="13" rx="1"/><path d="m7 18 4-4 3 3 2-2 6 5"/>',
+  ),
+  resize: c(
+    '<rect x="3" y="3" width="18" height="18" stroke-dasharray="2 3"/><path d="M8 4H4v4M16 20h4v-4M4 4l6 6M20 20l-6-6"/>',
+  ),
+  nudge: c('<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>'),
+  reuse: c(
+    '<rect x="3" y="3" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/><path d="M14 4h4a2 2 0 0 1 2 2v4M10 20H6a2 2 0 0 1-2-2v-4"/>',
+  ),
+  layers: c(
+    '<rect x="3" y="3" width="12" height="12" stroke-dasharray="2 2"/><rect x="9" y="9" width="12" height="12"/>',
+  ),
+  pose: c(
+    '<circle cx="12" cy="5" r="2.5"/><path d="M12 8v7M12 10l-5 3M12 10l5-2M12 15l-4 6M12 15l4 6"/>',
+  ),
+  report: c(
+    '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 16h7M14 20h5"/>',
+  ),
   miniature:
     '<rect x="2" y="4" width="22" height="18"/><rect x="6" y="8" width="7" height="7"/><path d="M16 8h3M16 12h3M16 16h3"/>',
 });
