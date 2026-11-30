@@ -133,6 +133,20 @@ export type BuilderProgram = { memoryTop?: number | null };
  * The portable project for `studio`: `existing`'s manifest with its asset
  * lists replaced (keeping each asset's file path), or a starter manifest.
  */
+/** Where a new asset's file goes in a portable project: its folder and file suffix. */
+const NEW_ASSET_FILES: Record<string, [string, string]> = {
+  palettes: ['palettes', 'palette'],
+  paletteConfigs: ['palette-configs', 'palette-config'],
+  tilesets: ['tilesets', 'tileset'],
+  backgrounds: ['backgrounds', 'background'],
+  overlays: ['overlays', 'overlay'],
+  stamps: ['stamps', 'stamp'],
+  shapes: ['shapes', 'shape'],
+  animations: ['animations', 'animation'],
+  instruments: ['instruments', 'instrument'],
+  sounds: ['sounds', 'sound'],
+  songs: ['songs', 'song'],
+};
 function portableBuilderProject(
   studio: StudioProject,
   settings: BuilderSettings,
@@ -159,9 +173,19 @@ function portableBuilderProject(
         assetPaths(existing!.manifest, key)[index],
       ]),
     );
-    manifest.assets[key] = (list as Array<{ id: string }>).map(
-      (a) => paths.get(a.id) ?? `assets/${kind}/${encodeURIComponent(a.id)}.json`,
-    );
+    // A new asset gets a file named after it, beside its kind's others:
+    // assets/shapes/hero_run.shape.json.
+    const taken = new Set([...paths.values()].map((p) => p.toLowerCase()));
+    manifest.assets[key] = (list as Array<{ id: string; name: string }>).map((a) => {
+      const known = paths.get(a.id);
+      if (known) return known;
+      const [folder, suffix] = NEW_ASSET_FILES[key];
+      const stem = a.name.trim().replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|-+$/g, '') || 'asset';
+      let path = `assets/${folder}/${stem}.${suffix}.json`;
+      for (let n = 2; taken.has(path.toLowerCase()); n++) path = `assets/${folder}/${stem}-${n}.${suffix}.json`;
+      taken.add(path.toLowerCase());
+      return path;
+    });
   }
   // Stamps all deleted: the manifest lists none either.
   if (!assets.stamps?.length) delete manifest.assets.stamps;
