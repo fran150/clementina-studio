@@ -313,3 +313,22 @@
   font-size: 12px;
   opacity: 0.8;
 }
+/* An object whose type names a sprite shows its first frame, at map scale. */
+.bgObjectArt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+  opacity: 0.9;
+}
+.bgLayer-object.bgLayer-objectArt {
+  border-radius: 0;
+  background: none;
+  outline: 1px dashed var(--layer);
+}
+.bgLayer-objectArt span {
+  top: -12px;
+  left: 0;
+}

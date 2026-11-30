@@ -389,3 +389,57 @@
 .dwBankRow select {
   flex: 1;
 }
+
+/* The Sprite panel: origin, collision boxes and animations. */
+#dwSpritePanel h3 {
+  margin: 12px 0 4px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted, #9aa3b2);
+}
+.dwCheckRow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.dwSpriteRow {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin: 3px 0;
+}
+.dwSpriteRow input[type='number'] {
+  width: 46px;
+}
+.dwSpriteRow .dwName {
+  width: 70px;
+}
+.dwSpriteRow .dwFrames {
+  width: 64px;
+}
+.dwSpriteRow .dwFrames.invalid {
+  outline: 1px solid #ff5050;
+}
+.dwSpriteRow button {
+  min-width: 22px;
+  padding: 0 4px;
+}
+.dwWarn {
+  color: #ffb15c;
+}
+/* A box or animation row wraps inside the panel instead of running past it. */
+#dwSpritePanel {
+  overflow-x: hidden;
+}
+.dwSpriteRow {
+  flex-wrap: wrap;
+}
+#dwBoxList .dwSpriteRow,
+#dwSeqList .dwSpriteRow {
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.dwSpriteRow .dwName {
+  width: 120px;
+}

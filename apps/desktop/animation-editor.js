@@ -30,6 +30,7 @@ import {
   setAnimationIndex,
   setFrameIndex,
   setPlaying,
+  shapeIndex,
   shapes,
   tilesetById,
 } from './state.js';
@@ -107,7 +108,8 @@ const library = StudioShell.assetLibrary({
   create: (label) =>
     edit(label, () => {
       const name = freshName(animations, 'animation');
-      animations.push(newAnimation(freshId(name), name, shapes[0].id));
+      // It starts on the shape open in the Shapes editor: what you were just looking at.
+      animations.push(newAnimation(freshId(name), name, (shapes[shapeIndex] ?? shapes[0]).id));
       setAnimationIndex(animations.length - 1);
       setFrameIndex(0);
       selectedShapeIds.clear();

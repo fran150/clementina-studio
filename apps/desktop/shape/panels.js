@@ -53,7 +53,13 @@ export function shapeLibrary() {
     buttons: { create: 'scNew', duplicate: 'scDuplicate', remove: 'scDelete', empty: 'scEmptyNew' },
     create: (label) => {
       edit(label, () => {
-        shapes.push(newShape(newId(), freshName(shapes, 'shape'), tilesets[0]?.id));
+        // A new shape draws from the bank the game shows sprites from: the
+        // open shape's, or the one most shapes use, not just the first bank.
+        const counts = new Map();
+        for (const x of shapes) counts.set(x.tilesetId, (counts.get(x.tilesetId) ?? 0) + 1);
+        const usual = [...counts].sort((x, y) => y[1] - x[1])[0]?.[0];
+        const bank = shapes[shapeIndex]?.tilesetId ?? usual ?? tilesets[0]?.id;
+        shapes.push(newShape(newId(), freshName(shapes, 'shape'), bank));
         setShapeIndex(shapes.length - 1);
         setFrameIndex(0);
       });

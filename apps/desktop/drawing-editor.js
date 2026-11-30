@@ -54,6 +54,7 @@ import {
 import { newTileset } from './domain/tilesets.js';
 import { markDirty, setStatus } from './status.js';
 import { StudioShell } from './studio-shell.js';
+import { buildSpritePanel, drawSpriteOverlay, syncSpritePanel } from './drawing/sprite-panel.js';
 
 const host = $('drawingEditor'),
   stage = $('dwStage'),
@@ -323,6 +324,7 @@ function buildRails() {
     ['dwSizePanel', 'dwSizeToggle', 'Size and tile lines', 'resize'],
     ['dwNudgePanel', 'dwNudgeToggle', 'Move this frame', 'nudge'],
     ['dwTilesPanel', 'dwTilesToggle', 'Tiles — how many, and which are reused', 'report'],
+    ['dwSpritePanel', 'dwSpriteToggle', 'Sprite — origin, collision boxes and animations for the game', 'hitbox'],
   ].map(([panel, id, label, icon]) =>
     StudioShell.panelToggle($(panel), id, label, icon, 'dwRight', true),
   );
@@ -873,6 +875,7 @@ function draw() {
         ctx.fillRect((at.x + bx) * z, (at.y + by) * z, z, z);
       }
   }
+  drawSpriteOverlay(ctx, d, z, dw.frame);
   if (dw.selection) {
     const r = dw.selection;
     StudioShell.dashedRect(ctx, r.x * z, r.y * z, r.width * z, r.height * z, '#fff', '#000');
@@ -944,6 +947,7 @@ function render() {
   syncColorEditor();
   syncOpacity();
   drawPreview();
+  syncSpritePanel();
   syncStatus();
 }
 function fit() {
@@ -1848,6 +1852,8 @@ buildSwatches();
 buildColorEditor();
 buildOpacity();
 buildPreview();
+buildSpritePanel({ drawing, frame: () => dw.frame, edit, paint: paintPixels });
+new MutationObserver(() => syncSpritePanel()).observe($('dwSpritePanel'), { attributeFilter: ['hidden'] });
 buildLayerBar();
 buildReferencePanel();
 buildRails();

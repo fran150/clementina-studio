@@ -264,6 +264,7 @@ export function storedDrawing(d) {
     gridX: d.gridX ?? 0,
     gridY: d.gridY ?? 0,
     ...(d.tileset ? { tileset: d.tileset } : {}),
+    ...(d.sprite ? { sprite: structuredClone(d.sprite) } : {}),
     frames: d.frames.map((f) => {
       const pose = packPose(d, f);
       return {
@@ -287,6 +288,7 @@ export function loadedDrawing(d) {
     gridX: d.gridX ?? 0,
     gridY: d.gridY ?? 0,
     ...(d.tileset ? { tileset: d.tileset } : {}),
+    ...(d.sprite ? { sprite: structuredClone(d.sprite) } : {}),
     frames: d.frames.map((f) => ({
       ...(f.name ? { name: f.name } : {}),
       ...unpackRows(d.width, d.height, f.rows),

@@ -17,6 +17,7 @@ import { newOverlay } from './overlays.js';
 import { newConfig, newPalette, BLACK_PALETTE } from './palettes.js';
 import { newShape } from './shapes.js';
 import { newTileset } from './tilesets.js';
+import { drawnFrom, isDrawn } from './drawn-sprites.js';
 
 /**
  * The kinds of asset, each with the project part that holds it (the part an
@@ -47,7 +48,7 @@ export const KINDS = {
     part: 'drawings',
     list: (p) => p.drawings,
     names: FILE_NAME,
-    fields: ['name', 'tileset', 'gridX', 'gridY'],
+    fields: ['name', 'tileset', 'gridX', 'gridY', 'sprite'],
   },
   shape: {
     part: 'shapes',
@@ -319,11 +320,16 @@ export function createAsset(parts, kind, spec, { newId }) {
   return `made ${kind} ${name}`;
 }
 
+/** Why a shape or animation made from a drawing can't be changed by itself. */
+const madeHere = (parts, kind, a) =>
+  `${kind} ${a.name} is made from the drawing ${drawnFrom(a, parts.drawings)?.name ?? ''}: change the drawing's frames, or its sprite setup (update_asset kind drawing, changes {sprite}).`;
+
 /** Changes fields of an asset; returns what was done. */
 export function updateAsset(parts, kind, key, changes, { locked = new Set() } = {}) {
   const a = findAsset(parts, kind, key),
     k = kindOf(kind);
   if (kind === 'shape' && locked.has(a.id)) throw new Error(`The user locked shape ${a.name}: leave it as it is.`);
+  if (isDrawn(a)) throw new Error(madeHere(parts, kind, a));
   if (!changes || typeof changes !== 'object' || !Object.keys(changes).length)
     throw new Error('Send changes: the fields to set.');
   if ('name' in changes) checkName(kind, k.list(parts), changes.name, a);
@@ -361,6 +367,7 @@ export function deleteAsset(parts, kind, key, { locked = new Set() } = {}) {
     a = findAsset(parts, kind, key),
     list = k.list(parts);
   if (kind === 'shape' && locked.has(a.id)) throw new Error(`The user locked shape ${a.name}: leave it as it is.`);
+  if (isDrawn(a)) throw new Error(madeHere(parts, kind, a));
   if (kind === 'paletteConfig' && list.length === 1) throw new Error('The project keeps at least one bank config.');
   const users = usersOf(parts, kind, a);
   if (users.length) throw new Error(`${a.name} is still used by ${users.join(', ')}.`);

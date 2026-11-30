@@ -22,7 +22,9 @@ import { newId } from '../domain/assets.js';
 import { $ } from '../dom.js';
 import { setStatus } from '../status.js';
 import { StudioShell } from '../studio-shell.js';
-import { stamps } from '../state.js';
+import { animations, bankColor, css565, shapes, stamps, tilesetById } from '../state.js';
+import { spriteBounds } from '../domain/shapes.js';
+import { placedPixel } from '../domain/tilesets.js';
 import { dragRegion, outlineDrag } from './drag.js';
 
 export const HIT_TYPE = /^[a-z][a-z0-9_]{0,15}$/;
@@ -229,6 +231,35 @@ export function mapLayers(o) {
   }
 
   // ===== drawing the layers =====
+  /** The first frame of the sprite an object type names, drawn: {url, bounds}; cached by content. */
+  const artCache = new Map();
+  function objectArt(type) {
+    const t = String(type).toLowerCase();
+    const anim = animations.find((x) => x.name.toLowerCase() === t);
+    const shape =
+      shapes.find((x) => x.id === anim?.frames[0]?.shapeId) ??
+      shapes.find((x) => x.name.toLowerCase() === t || x.name.toLowerCase() === `${t}_1`);
+    const tileset = shape && tilesetById(shape.tilesetId);
+    if (!shape?.sprites.length || !tileset) return null;
+    const key = JSON.stringify([shape.sprites, shape.tilesetId, tileset.chr.length, tileset.chr.reduce((h, v, i) => (h + v * (i + 1)) % 1e9, 0)]);
+    if (artCache.has(key)) return artCache.get(key);
+    const bounds = spriteBounds(shape.sprites);
+    const c = document.createElement('canvas');
+    c.width = bounds.width;
+    c.height = bounds.height;
+    const g = c.getContext('2d');
+    for (const p of shape.sprites)
+      for (let y = 0; y < 8; y++)
+        for (let x = 0; x < 8; x++) {
+          const ink = placedPixel(tileset, p, x, y);
+          if (!ink) continue;
+          g.fillStyle = css565(bankColor(p.paletteBank, ink));
+          g.fillRect(p.x - bounds.x + x, p.y - bounds.y + y, 1, 1);
+        }
+    const art = { url: c.toDataURL(), bounds };
+    artCache.set(key, art);
+    return art;
+  }
   function layout() {
     const a = background(),
       wrap = $('bgLayerOverlay');
@@ -255,6 +286,11 @@ export function mapLayers(o) {
         span.textContent = label;
         el.append(span);
       }
+      // A layer's marks take clicks only while its own tool is active, so the
+      // object tool places objects over boxes and regions instead of
+      // selecting them (the whole map is a region, every floor a box).
+      const own = { box: 'boxTool', object: 'objectTool', region: 'regionTool' }[kind];
+      if (tool !== own && tool !== 'select') el.style.pointerEvents = 'none';
       el.onpointerdown = (e) => {
         if (!layerToolActive()) return;
         e.stopPropagation();
@@ -267,7 +303,18 @@ export function mapLayers(o) {
       (a.regions ?? []).forEach((r, i) => rect('region', i, r.x, r.y, r.width, r.height, '#ffd23f', r.name));
     if (shown.box) (a.boxes ?? []).forEach((b, i) => rect('box', i, b.x, b.y, b.width, b.height, hitColor(list, b.type), null));
     if (shown.object)
-      (a.objects ?? []).forEach((ob, i) => rect('object', i, ob.x - 3, ob.y - 6, 6, 6, '#7cff6b', ob.type));
+      (a.objects ?? []).forEach((ob, i) => {
+        // An object whose type names a sprite shows it, standing on its origin.
+        const art = objectArt(ob.type);
+        if (!art) return rect('object', i, ob.x - 3, ob.y - 6, 6, 6, '#7cff6b', ob.type);
+        rect('object', i, ob.x + art.bounds.x, ob.y + art.bounds.y, art.bounds.width, art.bounds.height, '#7cff6b', ob.type);
+        const img = document.createElement('img');
+        img.src = art.url;
+        img.className = 'bgObjectArt';
+        img.draggable = false;
+        marks.at(-1).classList.add('bgLayer-objectArt');
+        marks.at(-1).prepend(img);
+      });
     wrap.replaceChildren(...marks);
   }
   // Clicking a mark selects it only while a layer tool is active, so painting

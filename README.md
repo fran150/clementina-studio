@@ -183,6 +183,15 @@ with frames (a character's poses), drawn pixel by pixel in any palette bank,
 with the 8×8 tile lines as a guide and reuse marks for cells that are the same
 tile, mirrored or not. A drawing names the tile bank it packs into.
 
+A drawing can be a **sprite** (its Sprite panel): its frames are a character's
+poses, and it carries its origin, collision boxes and named animations
+("1-4, R2 mirrored, 4:30 held 30 ticks"), the way GB Studio sprites carry
+their animation states and Aseprite files their tags and pivot. Studio makes
+a shape for every frame (`bear_1`, `bear_2`…) and an animation for every
+sequence from the packed tiles, every time it packs; they show in the Shapes
+and Animations editors but change only through the drawing. Map objects
+whose type names a sprite (`icicle` → `icicle_1`) show it on the map.
+
 **Tile banks.** What the machine loads, made from the drawings: each bank
 packs the drawings that name it every time the project is saved or built.
 Which drawings share a bank is the developer's call, since what is on screen

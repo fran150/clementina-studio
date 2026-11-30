@@ -6,6 +6,7 @@ import {
   usableShapes as shapesFor,
 } from '../domain/animations.js';
 import { ProjectHistory } from '../history.js';
+import { guardDrawn } from '../drawn-guard.js';
 import { renderAnimations } from '../lifecycle.js';
 import { animationIndex, animations, frameIndex, setPlaying, shapes } from '../state.js';
 
@@ -27,7 +28,7 @@ export const frameSprites = (frame) => framePlacement(frame, shapes);
  * fn) is one undoable edit that runs fn, marks the project changed, stops
  * playback and redraws every animation view.
  */
-export const { checkpoint, edit } = ProjectHistory.editor({
+const history = ProjectHistory.editor({
   parts: ['animations', 'guides'],
   label: 'Edit the animation',
   after: () => {
@@ -35,3 +36,6 @@ export const { checkpoint, edit } = ProjectHistory.editor({
     renderAnimations();
   },
 });
+export const checkpoint = history.checkpoint;
+/** An undoable edit; one that would change an animation made from a drawing is taken back. */
+export const edit = (...args) => guardDrawn(() => history.edit(...args), () => animations, 'animation');

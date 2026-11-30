@@ -24,6 +24,7 @@ import {
   setFrameIndex,
   setPlaying,
   studioProject,
+  syncPackedTilesets,
 } from './state.js';
 import {
   dirty,
@@ -244,6 +245,9 @@ function rememberConfig() {
 $('configPicker').addEventListener('change', rememberConfig);
 
 // ===== views =====
+// Tiles and the sprites made from drawings are packed again before any view
+// shows, so a drawing's new tiles, shapes and animations are there at once.
+showView.before(() => syncPackedTilesets());
 showView.after((view) => {
   writeUi((ui) => (ui.view = view));
   StudioShell.selectView(view);

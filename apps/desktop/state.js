@@ -14,6 +14,7 @@ import {
 import { newTileset } from './domain/tilesets.js';
 import { loadedDrawing, storedDrawing } from './domain/drawings.js';
 import { frameTiles, packDrawings } from './domain/tilepack.js';
+import { drawnAssets, drawnFrom, isDrawn, withDrawn } from './domain/drawn-sprites.js';
 
 // The data model's own operations live in domain/; these re-exports keep the
 // names the editors import from here. See docs/model.md.
@@ -209,7 +210,29 @@ export function syncPackedTilesets() {
     }
     packResults.set(t.id, result);
   }
+  syncDrawnSprites();
   return packResults;
+}
+
+/** What went wrong making each sprite drawing's shapes and animations, by drawing id. */
+export const spriteProblems = new Map();
+/**
+ * Makes the shapes and animations of every sprite drawing again from its
+ * packed frames (domain/drawn-sprites.js), replacing the ones made before.
+ */
+function syncDrawnSprites() {
+  const placementsOf = (d) => packResults.get(d.tileset)?.placements?.[d.id];
+  const taken = {
+    shapes: new Set(shapes.filter((s) => !isDrawn(s)).map((s) => s.name)),
+    animations: new Set(animations.filter((a) => !isDrawn(a)).map((a) => a.name)),
+  };
+  const made = drawnAssets(drawings, placementsOf, taken);
+  spriteProblems.clear();
+  for (const [id, list] of Object.entries(made.problems)) spriteProblems.set(id, list);
+  // A drawing that can't make its sprite keeps the shapes it made last time.
+  const keep = (list) => list.filter((a) => isDrawn(a) && made.problems[drawnFrom(a, drawings)?.id] && !made.shapes.concat(made.animations).some((m) => m.id === a.id));
+  shapes = withDrawn(shapes, [...made.shapes, ...keep(shapes)]);
+  animations = withDrawn(animations, [...made.animations, ...keep(animations)]);
 }
 
 /** A copy of the project as saved to disk. */

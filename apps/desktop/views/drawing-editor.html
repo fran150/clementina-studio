@@ -184,6 +184,30 @@
       lines.
     </p>
   </aside>
+  <aside id="dwSpritePanel" class="dwPanel studioDock studioDockRight">
+    <h2>Sprite</h2>
+    <label class="dwCheckRow"><input id="dwSpriteOn" type="checkbox" /> Use as a sprite</label>
+    <p id="dwSpriteNote" class="dwHint"></p>
+    <div id="dwSpriteBody">
+      <h3>Origin</h3>
+      <div class="dwSpriteRow">
+        <label>X <input id="dwOriginX" type="number" /></label>
+        <label>Y <input id="dwOriginY" type="number" /></label>
+      </div>
+      <div id="dwOriginPresets" class="dwSegmented" role="group" aria-label="Put the origin at"></div>
+      <p class="dwHint">The point the game positions: the cross on the canvas.</p>
+      <h3>Collision boxes</h3>
+      <div id="dwBoxList"></div>
+      <button id="dwAddBox" type="button">Add a box around the art</button>
+      <p class="dwHint">Type, x, y, width, height in drawing pixels, and the frames that have it (empty: all).</p>
+      <h3>Animations</h3>
+      <div id="dwSeqList"></div>
+      <button id="dwAddSeq" type="button">Add an animation</button>
+      <p class="dwHint">Frames as the frame bar numbers them: 1-4, R2 mirrored, 4:30 holds frame 4 for 30 ticks (60 a second).</p>
+      <div class="dwPreviewBox"><canvas id="dwSpritePreview"></canvas></div>
+    </div>
+    <p id="dwSpriteProblems" class="dwHint dwWarn"></p>
+  </aside>
   <aside id="dwTilesPanel" class="dwPanel studioDock studioDockRight">
     <h2>Tiles</h2>
     <label class="dwBankRow"

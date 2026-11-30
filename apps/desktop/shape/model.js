@@ -3,6 +3,7 @@
 import { canvasSize, spriteBounds } from '../domain/shapes.js';
 import { $ } from '../dom.js';
 import { ProjectHistory } from '../history.js';
+import { guardDrawn } from '../drawn-guard.js';
 import { renderAnimations } from '../lifecycle.js';
 import { shapeIndex, shapes, tilesets } from '../state.js';
 
@@ -73,11 +74,14 @@ export const bounds = (list = spritesOf()) => spriteBounds(list);
  * the animations (which show shapes). This editor listens to renderAnimations
  * too, so that one call redraws it as well.
  */
-export const { checkpoint, edit } = ProjectHistory.editor({
+const history = ProjectHistory.editor({
   parts: ['shapes'],
   label: 'Edit the shape',
   after: () => renderAnimations(),
 });
+export const checkpoint = history.checkpoint;
+/** An undoable edit; one that would change a shape made from a drawing is taken back. */
+export const edit = (...args) => guardDrawn(() => history.edit(...args), () => shapes, 'shape');
 
 /** Hides the tiles that follow the pointer while placing. */
 export function hideGhost() {

@@ -69,6 +69,18 @@ export type Drawing = {
    */
   tileset?: string;
   frames: DrawingFrame[];
+  /**
+   * When the drawing is a sprite: the point the game positions (its origin),
+   * collision boxes and named frame sequences, in drawing pixels. Studio makes
+   * a shape per frame and an animation per sequence from them.
+   */
+  sprite?: DrawingSprite;
+};
+export type DrawingSprite = {
+  originX: number;
+  originY: number;
+  hitboxes?: { x: number; y: number; width: number; height: number; type: string; frames?: number[] }[];
+  animations?: { name: string; frames: string; ticks: number }[];
 };
 
 const ROW = /^(?:[0-7][0-9a-f])*$/,
@@ -94,6 +106,31 @@ function validReference(r: FrameReference | undefined, images: Set<string>) {
   );
 }
 
+const int = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
+function validSprite(s: DrawingSprite): boolean {
+  return (
+    !!s &&
+    int(s.originX, -512, 832) &&
+    int(s.originY, -512, 712) &&
+    (s.hitboxes === undefined ||
+      (Array.isArray(s.hitboxes) &&
+        s.hitboxes.every(
+          (b) =>
+            int(b.x, -512, 832) &&
+            int(b.y, -512, 712) &&
+            int(b.width, 1, 320) &&
+            int(b.height, 1, 200) &&
+            typeof b.type === 'string' &&
+            /^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(b.type) &&
+            (b.frames === undefined || (Array.isArray(b.frames) && b.frames.every((f) => int(f, 1, 64)))),
+        ))) &&
+    (s.animations === undefined ||
+      (Array.isArray(s.animations) &&
+        s.animations.every(
+          (a) => typeof a.name === 'string' && typeof a.frames === 'string' && a.frames.length <= 400 && int(a.ticks, 1, 255),
+        )))
+  );
+}
 /** Throws when reference images aren't valid. */
 export function validateReferenceImages(images: ReferenceImage[]): void {
   if (!Array.isArray(images)) throw Error('Invalid reference images');
@@ -128,6 +165,8 @@ export function validateDrawings(drawings: Drawing[], images: Iterable<string> =
       throw Error(`Drawing ${d.name} has an invalid tile grid offset`);
     if (d.tileset !== undefined && (typeof d.tileset !== 'string' || !d.tileset))
       throw Error(`Drawing ${d.name} has an invalid tile bank`);
+    if (d.sprite !== undefined && !validSprite(d.sprite))
+      throw Error(`Drawing ${d.name} has an invalid sprite setup`);
     if (!Array.isArray(d.frames) || !d.frames.length || d.frames.length > MAX_DRAWING_FRAMES)
       throw Error(`Drawing ${d.name} needs 1 to ${MAX_DRAWING_FRAMES} frames`);
     for (const f of d.frames)
@@ -173,6 +212,7 @@ export function encodeDrawing(d: Drawing): string {
         gridX: d.gridX,
         gridY: d.gridY,
         ...(d.tileset ? { tileset: d.tileset } : {}),
+        ...(d.sprite ? { sprite: d.sprite } : {}),
         frames: d.frames,
       },
       null,
@@ -194,6 +234,7 @@ export function decodeDrawing(text: string): Drawing {
     gridX: d.gridX ?? 0,
     gridY: d.gridY ?? 0,
     ...(typeof d.tileset === 'string' && d.tileset ? { tileset: d.tileset } : {}),
+    ...(d.sprite ? { sprite: d.sprite } : {}),
     frames: d.frames,
   };
 }
