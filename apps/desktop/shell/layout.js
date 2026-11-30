@@ -79,6 +79,11 @@ export function bindPanel({
     if (event.key === 'Escape' && !event.defaultPrevented) {
       event.preventDefault();
       event.stopPropagation();
+      // In a field, Escape only leaves the field: the panel stays open, so
+      // the canvas beside it doesn't move under the pointer. Escape again
+      // (from the panel itself) closes it.
+      const t = /** @type {HTMLElement} */ (event.target);
+      if (t.matches?.('input, textarea, select, [contenteditable="true"]')) return t.blur();
       setOpen(false, true);
     }
   });

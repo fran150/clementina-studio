@@ -118,6 +118,13 @@ export function renderList(container, items, options) {
           }
         : null;
   });
+  // When the selection changes (a new asset, say), its row scrolls into view;
+  // otherwise the list stays where the user scrolled it.
+  const at = items.findIndex((item, n) => selected(item, n));
+  if (String(at) !== container.dataset.shownIndex) {
+    container.dataset.shownIndex = String(at);
+    container.children[at]?.scrollIntoView?.({ block: 'nearest' });
+  }
 }
 
 // The one piece every rename form needs to get right: the input this

@@ -789,7 +789,8 @@ function draw() {
     const sq = Math.max(4, z * 2);
     for (let y = 0; y < h; y += sq)
       for (let x = 0; x < w; x += sq) {
-        ctx.fillStyle = ((x + y) / sq) % 2 ? '#2b2e35' : '#23262c';
+        // Mid greys: a near-black outline and white both stand out on them.
+        ctx.fillStyle = ((x + y) / sq) % 2 ? '#5d626e' : '#50545f';
         ctx.fillRect(x, y, sq, sq);
       }
   }
@@ -911,6 +912,30 @@ function syncStatus() {
 }
 
 // ===== rendering =====
+// The drawing's size, tile bank and whether it is a sprite, as labelled
+// buttons beside its name: each opens the panel that changes it, so none of
+// them hides behind an icon.
+function syncFacts(d) {
+  const bank = tilesets.find((t) => t.id === d.tileset);
+  const fact = (text, title, toggle, warn = false) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'dwFact' + (warn ? ' dwFactWarn' : '');
+    b.textContent = text;
+    b.title = title;
+    b.onclick = () => {
+      const t = $(toggle);
+      if (t.getAttribute('aria-expanded') !== 'true') t.click();
+    };
+    return b;
+  };
+  $('dwFacts').replaceChildren(
+    fact(`${d.width} × ${d.height}`, 'Size and tile lines', 'dwSizeToggle'),
+    fact(bank ? `${bank.name} bank` : 'Not packed', 'The tile bank it packs into', 'dwTilesToggle', !bank),
+    fact(d.sprite ? 'Sprite' : 'Not a sprite', 'Use it as a sprite: origin, boxes and animations', 'dwSpriteToggle'),
+  );
+}
+
 function render() {
   if (!workspace.shown()) return;
   dw.index = clampIndex(drawings, dw.index);
@@ -934,6 +959,7 @@ function render() {
   dw.frame = clamp(dw.frame, 0, d.frames.length - 1);
   dw.report = tileReport(d);
   $('dwTitle').textContent = d.name;
+  syncFacts(d);
   // A drawing opens fitted to the window; coming back to one keeps its zoom.
   if (d.id !== dw.fittedId && stage.clientWidth) {
     dw.fittedId = d.id;

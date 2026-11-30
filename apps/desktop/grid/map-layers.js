@@ -233,12 +233,20 @@ export function mapLayers(o) {
   // ===== drawing the layers =====
   /** The first frame of the sprite an object type names, drawn: {url, bounds}; cached by content. */
   const artCache = new Map();
+  const spriteArea = (s) => {
+    const b = s.sprites.length ? spriteBounds(s.sprites) : { width: 0, height: 0 };
+    return b.width * b.height;
+  };
   function objectArt(type) {
     const t = String(type).toLowerCase();
     const anim = animations.find((x) => x.name.toLowerCase() === t);
+    // The animation named after the type, else the shape so named, else the
+    // fullest frame of the sprite (<type>_1, _2…): an icicle shows as its
+    // spike, not the drop it starts as.
+    const frames = shapes.filter((x) => new RegExp(`^${t.replace(/[^a-z0-9_]/g, '')}_\\d+$`).test(x.name.toLowerCase()));
+    const fullest = frames.sort((a, b) => b.sprites.length - a.sprites.length || spriteArea(b) - spriteArea(a))[0];
     const shape =
-      shapes.find((x) => x.id === anim?.frames[0]?.shapeId) ??
-      shapes.find((x) => x.name.toLowerCase() === t || x.name.toLowerCase() === `${t}_1`);
+      shapes.find((x) => x.id === anim?.frames[0]?.shapeId) ?? shapes.find((x) => x.name.toLowerCase() === t) ?? fullest;
     const tileset = shape && tilesetById(shape.tilesetId);
     if (!shape?.sprites.length || !tileset) return null;
     const key = JSON.stringify([shape.sprites, shape.tilesetId, tileset.chr.length, tileset.chr.reduce((h, v, i) => (h + v * (i + 1)) % 1e9, 0)]);

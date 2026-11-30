@@ -443,3 +443,25 @@
 .dwSpriteRow .dwName {
   width: 120px;
 }
+/* The drawing's size, bank and sprite use, beside its name. */
+.dwFacts {
+  display: inline-flex;
+  gap: 4px;
+  margin: 0 8px;
+}
+.dwFact {
+  padding: 1px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.dwFact:hover {
+  border-color: var(--accent, #f5a623);
+}
+.dwFactWarn {
+  border-color: #ffb15c;
+  color: #ffb15c;
+}
