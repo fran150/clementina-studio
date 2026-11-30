@@ -119,3 +119,84 @@ test('cells mixing banks are flagged', () => {
   assert.equal(c.mixed, true);
   assert.equal(c.bank, 2);
 });
+
+// Studio remembers each frame's tiles after a pack (state.syncPackedTilesets).
+import { frameTiles } from '../apps/desktop/domain/tilepack.js';
+import { storedDrawing, loadedDrawing } from '../apps/desktop/domain/drawings.js';
+function packAndRemember(t, drawings) {
+  const r = packDrawings(t, drawings);
+  assert.deepEqual(r.errors, []);
+  for (const d of drawings) d.frames.forEach((f, i) => (f.tiles = frameTiles(r.placements[d.id][i])));
+  return r;
+}
+const fill = (d, x0, v) => {
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) setPixel(d, d.frames[0], x0 + x, y, v);
+};
+
+test('an edited cell keeps its tile number, even after a lower number is freed', () => {
+  const a = newDrawing('a', 'a', 8, 8),
+    b = newDrawing('b', 'b', 16, 8);
+  fill(a, 0, 1);
+  fill(b, 0, 2);
+  fill(b, 8, 3);
+  let r = packAndRemember(newTileset('t', 't'), [a, b]);
+  assert.deepEqual(r.placements.b[0].map((c) => c.tile), [2, 3]);
+  // Drawing a goes away (tile 1 is free), then one pixel of b's second cell changes.
+  setPixel(b, b.frames[0], 8, 0, 4);
+  r = packAndRemember(r.tileset, [b]);
+  assert.deepEqual(r.placements.b[0].map((c) => c.tile), [2, 3]);
+  assert.equal(tilePixel(r.tileset, 3, 0, 0), 4);
+  assert.equal(tilePixel(r.tileset, 1, 0, 0), 0, 'the freed tile is cleared');
+  assertRedraws(b, r);
+});
+
+test('a cell edited to match another keeps its own number, so nothing using it goes blank', () => {
+  const b = newDrawing('b', 'b', 16, 8);
+  fill(b, 0, 2);
+  fill(b, 8, 3);
+  let r = packAndRemember(newTileset('t', 't'), [b]);
+  fill(b, 8, 2);
+  r = packAndRemember(r.tileset, [b]);
+  assert.deepEqual(r.placements.b[0].map((c) => c.tile), [1, 2]);
+  assert.equal(tilePixel(r.tileset, 2, 3, 3), 2);
+  // And it stays put on the next pack.
+  r = packAndRemember(r.tileset, [b]);
+  assert.deepEqual(r.placements.b[0].map((c) => c.tile), [1, 2]);
+  assertRedraws(b, r);
+});
+
+test('editing one copy of a shared tile gives that cell a new tile and leaves the others', () => {
+  const b = newDrawing('b', 'b', 16, 8);
+  mark(b, 0, 1, 1);
+  mark(b, 0, 9, 1);
+  let r = packAndRemember(newTileset('t', 't'), [b]);
+  assert.deepEqual(r.placements.b[0].map((c) => c.tile), [1, 1]);
+  setPixel(b, b.frames[0], 15, 7, 5);
+  r = packAndRemember(r.tileset, [b]);
+  assert.deepEqual(r.placements.b[0].map((c) => c.tile), [1, 2]);
+  assertRedraws(b, r);
+});
+
+test('a tileset drawn before its drawings packs into the same numbers, flips included', () => {
+  const src = newDrawing('s', 's', 16, 8);
+  mark(src, 0, 1, 1);
+  fill(src, 8, 6);
+  const t = packAndRemember(newTileset('t', 't'), [src]).tileset;
+  // A new drawing of the same art, mirrored, with no tiles remembered.
+  const d = newDrawing('d', 'd', 16, 8);
+  for (let y = 0; y < 8; y++)
+    for (let x = 0; x < 16; x++) setPixel(d, d.frames[0], 15 - x, y, pixelAt(src, src.frames[0], x, y));
+  const r = packDrawings(t, [d]);
+  assert.deepEqual(r.placements.d[0].map((c) => [c.tile, c.flipX]), [[2, false], [1, true]]); // a solid tile needs no mirror
+  assert.deepEqual(r.tileset.chr, t.chr);
+});
+
+test('remembered tiles survive saving and loading a drawing', () => {
+  const d = newDrawing('d', 'd', 16, 8);
+  d.gridX = 4;
+  mark(d, 0, 0, 1);
+  packAndRemember(newTileset('t', 't'), [d]);
+  const back = loadedDrawing(JSON.parse(JSON.stringify(storedDrawing(d))));
+  assert.deepEqual(back.frames[0].tiles, d.frames[0].tiles);
+  assert.ok(storedDrawing(d).frames[0].tiles.every((s) => /^-?\d+,-?\d+:\d+h?v?$/.test(s)));
+});

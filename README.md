@@ -178,6 +178,23 @@ sixteen banks with a palette picker each; two banks may hold the same palette.
 Deleting a palette that configs use asks which palette those banks should hold
 instead, or offers to empty them.
 
+**Drawings.** Where the art is made: pictures of any size up to the screen,
+with frames (a character's poses), drawn pixel by pixel in any palette bank,
+with the 8×8 tile lines as a guide and reuse marks for cells that are the same
+tile, mirrored or not. A drawing names the tile bank it packs into.
+
+**Tile banks.** What the machine loads, made from the drawings: each bank
+packs the drawings that name it every time the project is saved or built.
+Which drawings share a bank is the developer's call, since what is on screen
+together comes from the banks loaded together. A cell that matches a tile
+already packed reuses it; tile 0 stays blank. Each frame remembers the tile
+every cell packed to (`tiles` in the drawing file), so an edited cell keeps
+its number, even when its new pixels match another tile, and the shapes, maps
+and stamps using it show the change. To pack after editing drawing files
+outside Studio (an agent, a script, a merge), run
+`npm run pack-drawings -- <project folder>`; `--check` only reports whether
+the banks are up to date.
+
 **Tilesets.** A 16×16 tile map, a zoomable pixel canvas over the selected
 rectangle, and palette RAM as the active config arranges it. Painting records
 the selected color's bank number on the tile. A tileset is 1bpp or 3bpp; at

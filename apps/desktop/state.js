@@ -13,7 +13,7 @@ import {
 } from './domain/palettes.js';
 import { newTileset } from './domain/tilesets.js';
 import { loadedDrawing, storedDrawing } from './domain/drawings.js';
-import { packDrawings } from './domain/tilepack.js';
+import { frameTiles, packDrawings } from './domain/tilepack.js';
 
 // The data model's own operations live in domain/; these re-exports keep the
 // names the editors import from here. See docs/model.md.
@@ -203,6 +203,9 @@ export function syncPackedTilesets() {
       t.bpp = 3;
       t.chr = result.tileset.chr;
       t.tilePaletteBanks = result.tileset.tilePaletteBanks;
+      // Each frame remembers its cells' tiles, so an edit keeps their numbers.
+      for (const d of list)
+        d.frames.forEach((f, i) => (f.tiles = frameTiles(result.placements[d.id][i])));
     }
     packResults.set(t.id, result);
   }

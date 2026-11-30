@@ -271,6 +271,7 @@ export function storedDrawing(d) {
         rows: packRows(d, f),
         ...(pose ? { pose } : {}),
         ...(f.reference ? { reference: { ...f.reference } } : {}),
+        ...(f.tiles?.length ? { tiles: f.tiles.map(packTile) } : {}),
       };
     }),
   };
@@ -291,8 +292,19 @@ export function loadedDrawing(d) {
       ...unpackRows(d.width, d.height, f.rows),
       ...(f.pose ? { pose: unpackPose(d.width, d.height, f.pose) } : {}),
       ...(f.reference ? { reference: { ...f.reference } } : {}),
+      ...(f.tiles ? { tiles: f.tiles.map(unpackTile) } : {}),
     })),
   };
+}
+
+/**
+ * A packed cell as a file keeps it: "x,y:tile", then h and/or v when the
+ * tile is drawn mirrored. The tile packer wrote these; see domain/tilepack.js.
+ */
+export const packTile = (t) => `${t.x},${t.y}:${t.tile}${t.flipX ? 'h' : ''}${t.flipY ? 'v' : ''}`;
+export function unpackTile(text) {
+  const [, x, y, tile, flips] = /^(-?\d+),(-?\d+):(\d+)([hv]*)$/.exec(text) ?? [];
+  return { x: Number(x), y: Number(y), tile: Number(tile), flipX: flips?.includes('h') ?? false, flipY: flips?.includes('v') ?? false };
 }
 
 // ===== blocks =====

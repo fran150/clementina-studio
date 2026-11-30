@@ -21,6 +21,12 @@ export type DrawingFrame = {
   pose?: string[];
   /** A reference image shown under the frame while drawing; never exported. */
   reference?: FrameReference;
+  /**
+   * The tile each inked cell packed to last time, as "x,y:tile" with h/v for
+   * a mirrored tile. Studio writes these when it packs; they keep a tile's
+   * number when the drawing is edited, so shapes and maps using it follow.
+   */
+  tiles?: string[];
 };
 /**
  * Where a frame shows a reference image: which image, which of its frames (an
@@ -66,7 +72,8 @@ export type Drawing = {
 };
 
 const ROW = /^(?:[0-7][0-9a-f])*$/,
-  POSE_ROW = /^[0-3]*$/;
+  POSE_ROW = /^[0-3]*$/,
+  TILE = /^-?\d{1,3},-?\d{1,3}:\d{1,3}h?v?$/;
 const size = (v: unknown, max: number) =>
   Number.isInteger(v) && (v as number) >= 1 && (v as number) <= max;
 const offset = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 7;
@@ -138,6 +145,11 @@ export function validateDrawings(drawings: Drawing[], images: Iterable<string> =
             )))
       )
         throw Error(`Drawing ${d.name} has a frame that does not match its size`);
+      else if (
+        f.tiles !== undefined &&
+        (!Array.isArray(f.tiles) || !f.tiles.every((t) => typeof t === 'string' && TILE.test(t)))
+      )
+        throw Error(`Drawing ${d.name} has a frame with invalid packed tiles`);
       else if (!validReference(f.reference, imageIds))
         throw Error(`Drawing ${d.name} has a frame with an invalid reference image`);
   }

@@ -6,10 +6,16 @@
 // palette bank is chosen where it is placed, so the same shape in two banks
 // is one tile.
 //
-// Numbers stay put: a tile the tileset already holds keeps its number when
-// the drawings are packed again, new tiles take the lowest free numbers and
-// tiles no drawing uses any more are cleared. Tile 0 stays blank. Pure:
-// nothing here touches the page.
+// Numbers stay put: each frame remembers the tile every cell packed to
+// (frame.tiles), so shapes and maps that use a tile keep showing that cell
+// when the drawing is edited: an unchanged cell keeps its tile, an edited cell
+// keeps its number with the new pixels (even when they now match another
+// tile), and only a cell that is new is matched against the other tiles or
+// given the lowest free number. A cell without a remembered tile that matches
+// a tile the tileset already holds keeps that tile's number, so a tileset
+// drawn before its drawings packs into the same numbers. Tiles no cell uses
+// any more are cleared. Tile 0 stays blank. Pure: nothing here touches the
+// page.
 import { gridCells, pixelAt, pixelBank, pixelInk } from './drawings.js';
 import { TILES, newTileset, setTilePixel, tilePixel } from './tilesets.js';
 
@@ -39,6 +45,14 @@ function tileKey(tileset, tile, flipX = false, flipY = false) {
   return key;
 }
 const BLANK = '0'.repeat(64);
+/** A tile's 64 color indices as a key, flipped. */
+function flipKey(key, flipX, flipY) {
+  if (!flipX && !flipY) return key;
+  let out = '';
+  for (let y = 0; y < 8; y++)
+    for (let x = 0; x < 8; x++) out += key[(flipY ? 7 - y : y) * 8 + (flipX ? 7 - x : x)];
+  return out;
+}
 
 /** The bank most of a cell's inked pixels use, and every bank it uses. */
 function cellBanks(drawing, frame, cell) {
@@ -61,12 +75,60 @@ function cellBanks(drawing, frame, cell) {
  * `bank`, gives the cell (mixed: its pixels use more than one bank, which one
  * placed tile cannot show); used counts the tiles in use, tile 0 included;
  * errors says what did not fit. When the drawings need more tiles than the
- * tileset holds, the tileset is returned unchanged.
+ * tileset holds, the tileset is returned unchanged. A frame's `tiles`, when
+ * it has them, are what its cells packed to last time (see frameTiles).
  * @param {any} tileset
  * @param {any[]} drawings
  */
 export function packDrawings(tileset, drawings) {
-  // Where each tile the tileset already holds can be found, under any flip.
+  // Every inked cell, with the tile it packed to last time.
+  const cells = [];
+  for (const drawing of drawings)
+    drawing.frames.forEach((frame, f) => {
+      const before = new Map((frame.tiles ?? []).map((t) => [`${t.x},${t.y}`, t]));
+      for (const cell of gridCells(drawing)) {
+        const key = cellKey(drawing, frame, cell, false, false);
+        if (key === BLANK) continue;
+        const { bank, banks } = cellBanks(drawing, frame, cell);
+        cells.push({ drawing, f, frame, cell, key, bank, mixed: banks.length > 1,
+          before: before.get(`${cell.x},${cell.y}`) });
+      }
+    });
+  /** tile -> {key, bank}: what each claimed tile holds, its pixels as stored. */
+  const claimed = new Map([[0, { key: BLANK, bank: 0 }]]);
+  /** Every flip of every claimed tile's pixels -> {tile, flipX, flipY}. */
+  const known = new Map();
+  const claim = (tile, key, bank) => {
+    claimed.set(tile, { key, bank });
+    for (const [fx, fy] of FLIPS) {
+      const k = flipKey(key, fx, fy);
+      if (!known.has(k)) known.set(k, { tile, flipX: fx, flipY: fy });
+    }
+  };
+  const place = (c, tile, flipX, flipY) => (c.placed = { tile, flipX, flipY });
+  const remembered = (c) => c.before && c.before.tile > 0 && c.before.tile < TILES;
+  // 1. Unchanged cells keep their tile, stored the way it was.
+  for (const c of cells) {
+    if (!remembered(c)) continue;
+    const { tile, flipX, flipY } = c.before;
+    if (flipKey(c.key, flipX, flipY) !== tileKey(tileset, tile)) continue;
+    const held = claimed.get(tile);
+    if (held && held.key !== tileKey(tileset, tile)) continue;
+    if (!held) claim(tile, tileKey(tileset, tile), c.bank);
+    place(c, tile, flipX, flipY);
+  }
+  // 2. Edited cells keep their number with the new pixels; another cell
+  //    already showing the same pixels shares it.
+  for (const c of cells) {
+    if (c.placed) continue;
+    const hit = known.get(c.key);
+    if (remembered(c) && !claimed.has(c.before.tile)) {
+      claim(c.before.tile, c.key, c.bank);
+      place(c, c.before.tile, false, false);
+    } else if (hit && remembered(c)) place(c, hit.tile, hit.flipX, hit.flipY);
+  }
+  // 3. New cells reuse a tile with the same pixels, then a tile the tileset
+  //    already holds, then the lowest free number.
   const old = new Map();
   for (let t = 1; t < TILES; t++) {
     const plain = tileKey(tileset, t);
@@ -76,94 +138,71 @@ export function packDrawings(tileset, drawings) {
       if (!old.has(k)) old.set(k, { tile: t, flipX: fx, flipY: fy });
     }
   }
-  // Each distinct tile the drawings need, in the order first met: its plain
-  // key (the first cell's pixels), the bank it was first drawn in, and the
-  // number it keeps or gets.
-  /** @type {{ key: string, bank: number, tile: number }[]} */
-  const needed = [];
-  /** Every flip of every needed tile's key -> {index into needed, flipX, flipY}. */
-  const known = new Map();
-  /** @type {Record<string, any[][]>} */
-  const placements = {};
-  for (const drawing of drawings) {
-    placements[drawing.id] = drawing.frames.map((frame) => {
-      const cells = [];
-      for (const cell of gridCells(drawing)) {
-        const key = cellKey(drawing, frame, cell, false, false);
-        if (key === BLANK) continue;
-        let found = known.get(key);
-        if (!found) {
-          needed.push({ key, bank: cellBanks(drawing, frame, cell).bank, tile: 0 });
-          const index = needed.length - 1;
-          for (const [fx, fy] of FLIPS) {
-            const k = cellKey(drawing, frame, cell, fx, fy);
-            if (!known.has(k)) known.set(k, { index, flipX: fx, flipY: fy });
-          }
-          found = { index, flipX: false, flipY: false };
-        }
-        const { bank, banks } = cellBanks(drawing, frame, cell);
-        cells.push({
-          x: cell.x,
-          y: cell.y,
-          need: found.index,
-          flipX: found.flipX,
-          flipY: found.flipY,
-          bank,
-          mixed: banks.length > 1,
-        });
-      }
-      return cells;
-    });
+  const fresh = [];
+  for (const c of cells) {
+    if (c.placed) continue;
+    const hit = known.get(c.key);
+    if (hit) {
+      place(c, hit.tile, hit.flipX, hit.flipY);
+      continue;
+    }
+    const was = old.get(c.key);
+    if (was && !claimed.has(was.tile)) {
+      claim(was.tile, tileKey(tileset, was.tile), c.bank);
+      place(c, was.tile, was.flipX, was.flipY);
+      continue;
+    }
+    fresh.push(c);
   }
-  if (needed.length > TILES - 1)
+  const newKeys = new Set();
+  for (const c of fresh) {
+    if ([...FLIPS].some(([fx, fy]) => newKeys.has(flipKey(c.key, fx, fy)))) continue;
+    newKeys.add(c.key);
+  }
+  const need = claimed.size - 1 + newKeys.size;
+  if (need > TILES - 1)
     return {
       tileset,
       placements: {},
       used: 0,
-      errors: [
-        `The drawings need ${needed.length} tiles; a tileset holds ${TILES - 1} besides blank tile 0.`,
-      ],
+      errors: [`The drawings need ${need} tiles; a tileset holds ${TILES - 1} besides blank tile 0.`],
     };
-  // Keep the numbers of tiles the tileset already has. A tile found there
-  // flipped is stored the old way round, so its cells flip once more.
-  const claimed = new Set([0]);
-  /** How each needed tile is stored relative to its plain key. */
-  const stored = needed.map(() => ({ flipX: false, flipY: false }));
-  needed.forEach((n, i) => {
-    const hit = old.get(n.key);
-    if (hit && !claimed.has(hit.tile)) {
-      n.tile = hit.tile;
-      stored[i] = { flipX: hit.flipX, flipY: hit.flipY };
-      claimed.add(hit.tile);
-    }
-  });
   let next = 1;
-  for (const n of needed) {
-    if (n.tile) continue;
+  for (const c of fresh) {
+    const hit = known.get(c.key);
+    if (hit) {
+      place(c, hit.tile, hit.flipX, hit.flipY);
+      continue;
+    }
     while (claimed.has(next)) next++;
-    n.tile = next;
-    claimed.add(next);
+    claim(next, c.key, c.bank);
+    place(c, next, false, false);
   }
-  // Write the tiles: the needed ones, the rest blank.
+  // Write the tiles: the claimed ones, the rest blank.
   const out = { ...structuredClone(tileset), bpp: 3 };
   out.chr = newTileset('', '').chr;
   out.tilePaletteBanks = Array(TILES).fill(0);
-  needed.forEach((n, i) => {
-    const { flipX, flipY } = stored[i];
+  for (const [tile, { key, bank }] of claimed) {
+    if (!tile) continue;
     for (let y = 0; y < 8; y++)
-      for (let x = 0; x < 8; x++)
-        setTilePixel(out, n.tile, flipX ? 7 - x : x, flipY ? 7 - y : y, Number(n.key[y * 8 + x]));
-    out.tilePaletteBanks[n.tile] = n.bank;
-  });
-  // A tile stored flipped (to keep its old number) flips its cells again.
-  for (const frames of Object.values(placements))
-    for (const cells of frames)
-      for (const c of cells) {
-        const s = stored[c.need];
-        c.tile = needed[c.need].tile;
-        c.flipX = c.flipX !== s.flipX;
-        c.flipY = c.flipY !== s.flipY;
-        delete c.need;
-      }
-  return { tileset: out, placements, used: needed.length + 1, errors: [] };
+      for (let x = 0; x < 8; x++) setTilePixel(out, tile, x, y, Number(key[y * 8 + x]));
+    out.tilePaletteBanks[tile] = bank;
+  }
+  /** @type {Record<string, any[][]>} */
+  const placements = {};
+  for (const drawing of drawings) placements[drawing.id] = drawing.frames.map(() => []);
+  for (const c of cells)
+    placements[c.drawing.id][c.f].push({
+      x: c.cell.x,
+      y: c.cell.y,
+      ...c.placed,
+      bank: c.bank,
+      mixed: c.mixed,
+    });
+  return { tileset: out, placements, used: claimed.size, errors: [] };
+}
+
+/** A frame's cells as packed, to remember in frame.tiles: {x, y, tile, flipX, flipY}. */
+export function frameTiles(cells) {
+  return cells.map(({ x, y, tile, flipX, flipY }) => ({ x, y, tile, flipX, flipY }));
 }
