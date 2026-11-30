@@ -281,6 +281,32 @@ through the main process, because the SDK's main entry points can't load in
 the renderer. The design is the SDK's
 [`docs/gamedev/builder.md`](../clementina-sdk/docs/gamedev/builder.md).
 
+## Agents
+
+While a project is open, Studio runs an MCP server on `127.0.0.1` for an AI
+agent you run (Claude Code, Claude Desktop or any MCP client); the Assist
+drawer shows its address and token and the command that adds it to Claude
+Code. The agent works on the open project live: every change shows at once,
+is one undo step named with the agent's own summary, and gets a banner with
+Undo, so Ctrl/Cmd+Z takes back whatever you don't like.
+
+It can read and change every asset: palettes and bank configs, tile banks,
+drawings (it draws their art with `draw_drawing`), shapes, animations and
+their pose guides, backgrounds with their collision boxes, objects and
+regions, overlays, stamps, instruments, sounds, songs and the Builder's
+settings (`list_assets`, `read_asset`, `create_asset`, `update_asset`,
+`delete_asset`, `paint_cells`, `place_stamp`, `edit_map_layers`). Maps travel
+as rows of cell tokens (`16.2` is tile 16 in palette bank 2, `h`/`v` flip,
+`p` priority, `a` the alternate tileset, `.` blank), and Studio answers with
+its own rendering of what changed. `show_asset` opens an asset in its editor
+so you can watch, and `undo_last_change` lets the agent take back its newest
+change while you haven't edited since.
+
+Before a change lands, the main process checks the whole project with the
+SDK's rules, so an agent can't leave anything Studio couldn't save. Tiles
+come only from drawings; moving a drawing to another bank is yours to decide,
+and the agent is told to ask. Shapes you lock in the drawer stay as they are.
+
 ## Tests
 
 `npm test` compiles the TypeScript and runs the model tests: the project

@@ -81,6 +81,8 @@ export const ProjectHistory = Object.freeze({
   canRedo: () => redo.length > 0,
   /** How many steps Undo can take back. */
   depth: () => undo.length,
+  /** The name of the step Undo would take back, if any. */
+  lastLabel: () => undo.at(-1)?.label,
   /**
    * Makes an editor's two history functions. checkpoint(label, parts?)
    * records an undo step for `parts`; edit(label?, fn, parts?) is one whole

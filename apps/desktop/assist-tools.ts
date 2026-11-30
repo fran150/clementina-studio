@@ -65,7 +65,183 @@ export const ASSIST_INSTRUCTIONS = `Clementina Studio makes graphics for the Cle
 Start with studio_overview. Read before drawing: read_drawing for a drawing's frames and pose sketches, read_shape for a character's neutral pose, read_animation for an animation's frames and guides (the user's rough pose drawings: red near-side limbs, blue far-side limbs, white body, yellow props).
 Your drawing tools change the project directly: draw_drawing, draw_shape, draw_frames and draw_guides each make one undo step, and Studio shows the user your summary with an Undo button. Each answers with Studio's own rendering of the result and its cost in tiles and sprites: check that picture and draw again if it is wrong (the user can also undo). Locked shapes cannot be redrawn. Change only what the user asked for.
 Drawings (read_drawing, draw_drawing) are pictures drawn pixel by pixel before anything is cut into tiles; frames are numbered from 1 as the user sees them, and each frame can have a pose sketch (3 front green, 2 center white, 1 back red) the user draws to show a pose. To draw a frame from its pose, keep the character from the neutral frame (usually frame 1): same palette, proportions and outline.
+Every other asset can be read and changed too, live, each change one undo step with the same banner: palettes and bank configs, tile banks, drawings (name, bank, tile lines), shapes (sprites, hitboxes, origin), animations (frames, ticks, offsets, flips), backgrounds (cells, size, collision boxes, objects, regions), overlays (cells, placeholders), stamps, instruments, sounds, songs and the Builder's settings. list_assets lists them all; read_asset shows one as Studio holds it (read before you change, and copy its shape for new ones); create_asset, update_asset and delete_asset change them; paint_cells, place_stamp and edit_map_layers edit maps; show_asset opens one in its editor so the user can watch. Studio checks every change against the SDK's rules before it lands and answers with what is wrong when it can't take it. Maps travel as rows of cell tokens: "16.2" is tile 16 in palette bank 2, letters after it flip it (h, v), give it priority (p) or read the alternate tileset (a), "." is blank and "-" keeps a cell when painting.
+Graphics are drawn first, in drawings, and Studio packs them into tile banks: never try to write tiles. Which drawings share a bank is the user's decision: ask before moving a drawing to another bank or making a bank. Names of shapes, animations, stamps, sounds, instruments and songs are used by game code: rename them only when asked. undo_last_change takes back your own newest change while the user has not changed anything since.
 Pixel art rules: keep the character's palette, proportions, outline and silhouette from its neutral pose; move whole parts (head, arms, legs) to match the guide rather than redrawing; keep the origin at the same place on the body in every frame; draw within the tile budget (fewer, reused tiles are better).`;
+
+const KIND = {
+  type: 'string',
+  enum: ['palette', 'paletteConfig', 'tileset', 'drawing', 'shape', 'animation', 'background', 'overlay', 'stamp', 'instrument', 'sound', 'song', 'builder'],
+  description:
+    "The kind of asset. tileset is a tile bank (its tiles come from drawings); builder is the Builder's settings (no name).",
+};
+const NAME = { type: 'string', description: "The asset's name or id." };
+const REGION = {
+  type: 'object',
+  description: 'Cells to read, from the top left: x, y, width, height in cells. All of them by default.',
+  properties: {
+    x: { type: 'integer', minimum: 0 },
+    y: { type: 'integer', minimum: 0 },
+    width: { type: 'integer', minimum: 1 },
+    height: { type: 'integer', minimum: 1 },
+  },
+};
+const CELL_ROWS = {
+  type: 'array',
+  items: { type: 'string' },
+  description:
+    'Cells, one string per row, tokens separated by spaces: "16.2" tile 16 in palette bank 2, then h/v to flip, p for priority over sprites, a for the alternate tileset; "." blank; "-" leaves the cell as it is.',
+};
+const RECT = {
+  type: 'object',
+  properties: {
+    x: { type: 'integer' },
+    y: { type: 'integer' },
+    width: { type: 'integer', minimum: 1 },
+    height: { type: 'integer', minimum: 1 },
+  },
+  required: ['x', 'y', 'width', 'height'],
+};
+
+/** The tools for every other asset (assist/assets.js carries them out). */
+const ASSET_TOOLS: AssistTool[] = [
+  {
+    name: 'list_assets',
+    description: 'Every asset in the project, by kind: names and ids, with sizes for maps and frame counts for animations.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'read_asset',
+    description:
+      "One asset as Studio holds it: all its fields, palettes' colors as #rrggbb, maps' cells as rows of tokens (a region of them on request) with Studio's rendering of them. A tile bank lists the drawings packed into it instead of its tile bytes.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        kind: KIND,
+        name: NAME,
+        region: REGION,
+        picture: { type: 'boolean', description: 'For maps: include Studio\'s rendering (default true).' },
+      },
+      required: ['kind'],
+    },
+  },
+  {
+    name: 'create_asset',
+    description:
+      "Makes a new asset of any kind but drawing (use draw_drawing). Fields left out take the editor's defaults (a background starts 40 × 25, a shape and map on the first tile bank); give maps' cells as rows. For instruments, sounds and songs give every field: read an existing one first to copy its shape. One undo step.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        kind: KIND,
+        name: { type: 'string', description: "The new asset's name." },
+        asset: {
+          type: 'object',
+          description:
+            "The asset's fields, as read_asset shows them (no id: Studio gives it one). Maps take rows (cell tokens) instead of cells.",
+        },
+        summary: SUMMARY,
+      },
+      required: ['kind', 'name', 'summary'],
+    },
+  },
+  {
+    name: 'update_asset',
+    description:
+      "Changes fields of an asset: name (renames; game code uses many names), and any field read_asset shows, each replaced whole (send the whole frames or hitboxes list). Maps also take width and height (resizing keeps the top-left) and rows (painted from the top-left; use paint_cells for part of a map). A field set to null is removed. A drawing changes only its name, bank (tileset: ask the user first) and tile lines; a tile bank only its name. One undo step.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        kind: KIND,
+        name: NAME,
+        changes: { type: 'object', description: 'The fields to set, e.g. {"frames": [...]} or {"name": "hero_run"}.' },
+        summary: SUMMARY,
+      },
+      required: ['kind', 'changes', 'summary'],
+    },
+  },
+  {
+    name: 'delete_asset',
+    description: 'Deletes an asset nothing else uses (Studio says what still uses it). One undo step.',
+    inputSchema: {
+      type: 'object',
+      properties: { kind: KIND, name: NAME, summary: SUMMARY },
+      required: ['kind', 'name', 'summary'],
+    },
+  },
+  {
+    name: 'paint_cells',
+    description:
+      "Paints cells of a background, overlay or stamp: rows of tokens with their top-left cell at col, row. Answers with Studio's rendering around them. One undo step.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['background', 'overlay', 'stamp'] },
+        name: NAME,
+        col: { type: 'integer', minimum: 0 },
+        row: { type: 'integer', minimum: 0 },
+        rows: CELL_ROWS,
+        summary: SUMMARY,
+      },
+      required: ['kind', 'name', 'rows', 'summary'],
+    },
+  },
+  {
+    name: 'place_stamp',
+    description:
+      "Places a stamp on a background with its top-left cell at col, row, like the Stamp tool: its cells, and its collision boxes replacing the boxes under it. One undo step.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        background: NAME,
+        stamp: { type: 'string', description: "The stamp's name or id." },
+        col: { type: 'integer', minimum: 0 },
+        row: { type: 'integer', minimum: 0 },
+        summary: SUMMARY,
+      },
+      required: ['background', 'stamp', 'col', 'row', 'summary'],
+    },
+  },
+  {
+    name: 'edit_map_layers',
+    description:
+      "Adds and removes a background's collision boxes ({x, y, width, height, type} in pixels), objects ({type, x, y} plus any fields; Studio names them) and regions ({name, x, y, width, height}). remove.boxes takes the boxes wholly inside each rectangle (of its type, if given); remove.objects takes ids or \"type:<type>\"; remove.regions takes ids or names. One undo step.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        background: NAME,
+        add: {
+          type: 'object',
+          properties: {
+            boxes: { type: 'array', items: { ...RECT, properties: { ...RECT.properties, type: { type: 'string' } }, required: [...RECT.required, 'type'] } },
+            objects: { type: 'array', items: { type: 'object', properties: { type: { type: 'string' }, x: { type: 'integer' }, y: { type: 'integer' } }, required: ['type', 'x', 'y'] } },
+            regions: { type: 'array', items: { ...RECT, properties: { ...RECT.properties, name: { type: 'string' } }, required: [...RECT.required, 'name'] } },
+          },
+        },
+        remove: {
+          type: 'object',
+          properties: {
+            boxes: { type: 'array', items: { ...RECT, properties: { ...RECT.properties, type: { type: 'string' } } } },
+            objects: { type: 'array', items: { type: 'string' } },
+            regions: { type: 'array', items: { type: 'string' } },
+          },
+        },
+        summary: SUMMARY,
+      },
+      required: ['background', 'summary'],
+    },
+  },
+  {
+    name: 'show_asset',
+    description: "Opens an asset in its editor, so the user sees what you are working on. Use it when the user wants to watch; it changes nothing.",
+    inputSchema: { type: 'object', properties: { kind: KIND, name: NAME }, required: ['kind'] },
+  },
+  {
+    name: 'undo_last_change',
+    description:
+      "Takes back your newest change, as the user's Undo would, but only while it is still the newest step (not after the user has edited). The user can redo it.",
+    inputSchema: { type: 'object', properties: {} },
+  },
+];
 
 export const ASSIST_TOOLS: AssistTool[] = [
   {
@@ -268,6 +444,7 @@ export const ASSIST_TOOLS: AssistTool[] = [
       required: ['drawing', 'frames', 'summary'],
     },
   },
+  ...ASSET_TOOLS,
 ];
 
 /** A tool's result: MCP content blocks (text, or a base64 PNG image). */

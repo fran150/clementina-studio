@@ -8,6 +8,7 @@ import { app, ipcMain, type BrowserWindow } from 'electron';
 import { AssistMcpServer, newToken, type CallTool } from './assist-mcp.js';
 import type { AssistResult } from './assist-tools.js';
 import type { AskPage } from './page-bridge.js';
+import { validateStudioProject, type StudioProject } from '../../packages/assets/index.js';
 
 export function installAssist(win: BrowserWindow, askPage: AskPage) {
   const userData = app.getPath('userData');
@@ -46,5 +47,18 @@ export function installAssist(win: BrowserWindow, askPage: AskPage) {
     return agentInfo();
   });
 
-  win.on('closed', () => server.stop());
+  // An agent's change is checked here, with the SDK's rules for the whole
+  // project, before the page applies it.
+  ipcMain.handle('assist:validate', (_event, project: StudioProject) => {
+    try {
+      validateStudioProject(project);
+      return '';
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  });
+  win.on('closed', () => {
+    server.stop();
+    ipcMain.removeHandler('assist:validate');
+  });
 }

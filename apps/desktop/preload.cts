@@ -29,6 +29,9 @@ const studio = {
   // is open (assist-ipc.ts).
   assistAgentInfo: () => ipcRenderer.invoke('assist:agent-info'),
   assistNewToken: () => ipcRenderer.invoke('assist:new-token'),
+  // Checks a whole project with the SDK's rules before an agent's change lands:
+  // '' when it is valid, else what is wrong.
+  assistValidate: (project: unknown) => ipcRenderer.invoke('assist:validate', project),
   save: (project: unknown, saveAs: boolean) => ipcRenderer.invoke('project:save', project, saveAs),
   // Whether the project has unsaved edits, for the window's edited indicator.
   edited: (edited: boolean) => ipcRenderer.send('project:edited', edited),

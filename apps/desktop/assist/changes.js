@@ -67,13 +67,22 @@ export function applyChange(kind, args, fallback) {
   run(structuredClone(project()), kind, args);
   const summary = changeSummary(args, fallback);
   let done = '';
-  edit(`Assist: ${summary.length > 60 ? summary.slice(0, 57) + '…' : summary}`, () => {
+  edit(changeLabel(summary), () => {
     done = run(project(), kind, args);
   });
+  recordChange(summary, done);
+  return done;
+}
+
+/** The undo step name for an agent's change. */
+export const changeLabel = (summary) =>
+  `Assist: ${summary.length > 60 ? summary.slice(0, 57) + '…' : summary}`;
+
+/** Lists a change the agent made (it is already one undo step) and shows its banner. */
+export function recordChange(summary, done) {
   const change = { summary, done, time: Date.now(), depth: ProjectHistory.depth() };
   changes.unshift(change);
   if (changes.length > 50) changes.pop();
   setStatus(`Assist: ${done}. Ctrl/Cmd+Z takes it back.`);
   changed(change);
-  return done;
 }

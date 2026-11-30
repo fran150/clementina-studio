@@ -39,6 +39,9 @@ import {
 } from '../state.js';
 import { applyChange, locked, project } from './changes.js';
 import { coverBounds, fitScale, pngContent, sheet } from './render.js';
+import { assetTools } from './assets.js';
+import { listAssets } from '../domain/asset-ops.js';
+import { projectParts } from '../state.js';
 
 const hex565 = (v) => {
   const r = (v >> 11) & 31,
@@ -87,6 +90,7 @@ function palette() {
 }
 
 const tools = {
+  ...assetTools,
   studio_overview() {
     const p = project();
     return [
@@ -125,6 +129,16 @@ const tools = {
           frames: d.frames.length,
         })),
         palette: palette(),
+        // Every other asset, by kind; read_asset reads one, list_assets lists them all.
+        otherAssets: (() => {
+          const all = listAssets(Object.fromEntries(Object.entries(projectParts).map(([n, part]) => [n, part.get()])));
+          return Object.fromEntries(
+            ['palette', 'paletteConfig', 'background', 'overlay', 'stamp', 'instrument', 'sound', 'song'].map((k) => [
+              k,
+              all[k].map((a) => a.name),
+            ]),
+          );
+        })(),
         limits: {
           tilePixels: '8 × 8',
           colorsPerBank: '7 and transparent (index 0)',
@@ -408,7 +422,7 @@ export async function runAssistTool({ name, args }) {
   const tool = tools[name];
   if (!tool) return { content: [text(`Unknown tool ${name}`)], isError: true };
   try {
-    const out = tool(args ?? {});
+    const out = await tool(args ?? {});
     return Array.isArray(out) ? { content: out } : out;
   } catch (error) {
     return {
