@@ -57,9 +57,11 @@ body.studioWorkspace #workflowNav .navRule {
   margin-left: auto;
   font-size: 11px;
 }
-/* Eight tabs, the config picker and the file actions share one row down to a
+/* Ten tabs, the config picker and the file actions share one row down to a
    1024-pixel window: below 1320 the tabs pad less and the picker drops its
-   visible label (it keeps its accessible name). */
+   visible label (it keeps its accessible name); below 1180 the brand gives way
+   (the window's title names the app), the tabs' text is smaller and the file
+   actions pad less. */
 @media (max-width: 1320px) {
   body.studioWorkspace #workflowNav {
     gap: 4px;
@@ -100,6 +102,26 @@ body.studioWorkspace #workflowNav .navProject button {
 #workflowNav .navProject svg {
   width: 24px;
   height: 24px;
+}
+/* Below 1180 (see the 1320 rule above). */
+@media (max-width: 1180px) {
+  body.studioWorkspace #workflowNav .brand {
+    display: none;
+  }
+  body.studioWorkspace #workflowNav button[data-view] {
+    padding: 6px 5px;
+    font-size: 11px;
+  }
+  #workflowNav .navProject {
+    margin-left: 4px;
+    gap: 2px;
+  }
+  body.studioWorkspace #workflowNav .navProject button {
+    padding: 4px 3px;
+  }
+  #workflowNav #configPicker {
+    max-width: 95px;
+  }
 }
 /* The status bar: the app's messages, the current editor's status, unsaved changes. */
 footer #viewStatus {

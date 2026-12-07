@@ -96,7 +96,13 @@ export function hitboxControls(render) {
     const type = types()[0] ?? 'body';
     edit('Add a hitbox', () => {
       a.hitboxes = a.hitboxes ?? [];
-      a.hitboxes.push({ x: clamp(x0), y: clamp(y0), width: Math.max(1, x1 - x0), height: Math.max(1, y1 - y0), type });
+      a.hitboxes.push({
+        x: clamp(x0),
+        y: clamp(y0),
+        width: Math.max(1, x1 - x0),
+        height: Math.max(1, y1 - y0),
+        type,
+      });
       index = a.hitboxes.length - 1;
     });
   };
@@ -124,19 +130,28 @@ export function hitboxControls(render) {
     };
   };
   const int = (v) => Math.round(Number(v));
-  const offset = (v) => (Number.isInteger(v) && v >= -128 && v <= 127 ? null : 'An offset is -128 to 127 pixels from the origin.');
+  const offset = (v) =>
+    Number.isInteger(v) && v >= -128 && v <= 127
+      ? null
+      : 'An offset is -128 to 127 pixels from the origin.';
   const size = (axis) => (v, b) =>
-    Number.isInteger(v) && v >= 1 && (axis === 'x' ? b.x : b.y) + v <= 127 ? null : 'A hitbox must end within 127 pixels of the origin.';
+    Number.isInteger(v) && v >= 1 && (axis === 'x' ? b.x : b.y) + v <= 127
+      ? null
+      : 'A hitbox must end within 127 pixels of the origin.';
   field('scHitX', 'x', int, offset);
   field('scHitY', 'y', int, offset);
   field('scHitW', 'width', int, size('x'));
   field('scHitH', 'height', int, size('y'));
-  field('scHitType', 'type', (v) => v.trim(), (v) =>
-    !HIT_TYPE.test(v)
-      ? 'A hit type is lowercase letters, digits and _, like body or hammer.'
-      : !types().includes(v) && types().length >= 8
-        ? 'A project has at most eight hit types: the bits of a byte.'
-        : null,
+  field(
+    'scHitType',
+    'type',
+    (v) => v.trim(),
+    (v) =>
+      !HIT_TYPE.test(v)
+        ? 'A hit type is lowercase letters, digits and _, like body or hammer.'
+        : !types().includes(v) && types().length >= 8
+          ? 'A project has at most eight hit types: the bits of a byte.'
+          : null,
   );
   $('scShowHitboxes').onchange = () => render();
 }

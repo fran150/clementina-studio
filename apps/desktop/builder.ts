@@ -146,6 +146,7 @@ const NEW_ASSET_FILES: Record<string, [string, string]> = {
   instruments: ['instruments', 'instrument'],
   sounds: ['sounds', 'sound'],
   songs: ['songs', 'song'],
+  data: ['data', 'data'],
 };
 function portableBuilderProject(
   studio: StudioProject,
@@ -180,15 +181,21 @@ function portableBuilderProject(
       const known = paths.get(a.id);
       if (known) return known;
       const [folder, suffix] = NEW_ASSET_FILES[key];
-      const stem = a.name.trim().replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|-+$/g, '') || 'asset';
+      const stem =
+        a.name
+          .trim()
+          .replace(/[^A-Za-z0-9._-]+/g, '-')
+          .replace(/^[-.]+|-+$/g, '') || 'asset';
       let path = `assets/${folder}/${stem}.${suffix}.json`;
-      for (let n = 2; taken.has(path.toLowerCase()); n++) path = `assets/${folder}/${stem}-${n}.${suffix}.json`;
+      for (let n = 2; taken.has(path.toLowerCase()); n++)
+        path = `assets/${folder}/${stem}-${n}.${suffix}.json`;
       taken.add(path.toLowerCase());
       return path;
     });
   }
-  // Stamps all deleted: the manifest lists none either.
+  // Stamps or data all deleted: the manifest lists none either.
   if (!assets.stamps?.length) delete manifest.assets.stamps;
+  if (!assets.data?.length) delete manifest.assets.data;
   const { assets: assetSettings, checks } = splitSettings(settings);
   if (
     manifest.build &&
@@ -222,8 +229,9 @@ export function inspectBuilder(studio: StudioProject, settings: BuilderSettings,
     sprites: 'tilesets',
     song: 'songs',
     sound: 'sounds',
+    data: 'data',
   } as const).flatMap(([kind, key]) =>
-    project.assets[key]
+    (project.assets[key] ?? [])
       .filter((a) => kind !== 'sprites' || project.assets.shapes.some((s) => s.tilesetId === a.id))
       .map((a) => ({ kind, id: a.id, name: a.name })),
   );

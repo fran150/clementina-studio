@@ -19,6 +19,7 @@ import {
   copyBlock,
   fillPixels,
   flipBlock,
+  gridCells,
   newDrawing,
   pixelAt,
   pixelBank,
@@ -324,7 +325,12 @@ function buildRails() {
     ['dwSizePanel', 'dwSizeToggle', 'Size and tile lines', 'resize'],
     ['dwNudgePanel', 'dwNudgeToggle', 'Move this frame', 'nudge'],
     ['dwTilesPanel', 'dwTilesToggle', 'Tiles — how many, and which are reused', 'report'],
-    ['dwSpritePanel', 'dwSpriteToggle', 'Sprite — origin, collision boxes and animations for the game', 'hitbox'],
+    [
+      'dwSpritePanel',
+      'dwSpriteToggle',
+      'Sprite — origin, collision boxes and animations for the game',
+      'hitbox',
+    ],
   ].map(([panel, id, label, icon]) =>
     StudioShell.panelToggle($(panel), id, label, icon, 'dwRight', true),
   );
@@ -658,9 +664,26 @@ function syncBank() {
     : result?.errors.length
       ? result.errors.join(' ')
       : result
-        ? `${t.name}: ${result.used - 1} of 255 tiles used by ${bankDrawings(t.id).length} drawings. See them in Tile banks.`
+        ? `${t.name}: ${result.used - 1} of 255 tiles used by ${bankDrawings(t.id).length} drawings.` +
+          (d.tileBlock
+            ? ` This one's frames are tiles ${d.tileBlock} to ${d.tileBlock + blockTiles(d) - 1}, ${blockTiles(d) / d.frames.length} a frame.`
+            : '') +
+          ' See them in Tile banks.'
         : '';
+  const on = /** @type {HTMLInputElement} */ ($('dwBlockOn'));
+  on.checked = !!d.tileBlock;
+  on.disabled = !t;
+  $('dwBlockBody').hidden = !d.tileBlock;
+  const from = /** @type {HTMLInputElement} */ ($('dwBlockFrom'));
+  if (document.activeElement !== from) from.value = String(d.tileBlock ?? 1);
 }
+/** The tiles a drawing's frames take in blocks. */
+const blockTiles = (d) => d.frames.length * gridCells(d).length;
+/** Where a new block starts: past the other blocks in the same bank. */
+const freeBlockStart = (d) =>
+  bankDrawings(d.tileset)
+    .filter((o) => o !== d && o.tileBlock)
+    .reduce((at, o) => Math.max(at, o.tileBlock + blockTiles(o)), 1);
 function bindBank() {
   const select = /** @type {HTMLSelectElement} */ ($('dwTileset'));
   select.onchange = () => {
@@ -675,7 +698,39 @@ function bindBank() {
           tilesets.push(t);
           d.tileset = t.id;
         } else if (value) d.tileset = value;
-        else delete d.tileset;
+        else {
+          delete d.tileset;
+          delete d.tileBlock;
+        }
+        syncPackedTilesets();
+      },
+      ['drawings', 'tilesets'],
+    );
+  };
+  const on = /** @type {HTMLInputElement} */ ($('dwBlockOn'));
+  on.onchange = () => {
+    const d = drawing();
+    if (!d?.tileset) return;
+    edit(
+      on.checked ? 'Put frames in blocks of tiles' : 'Let frames share tiles',
+      () => {
+        if (on.checked) d.tileBlock = freeBlockStart(d);
+        else delete d.tileBlock;
+        syncPackedTilesets();
+      },
+      ['drawings', 'tilesets'],
+    );
+  };
+  const from = /** @type {HTMLInputElement} */ ($('dwBlockFrom'));
+  from.onchange = () => {
+    const d = drawing();
+    if (!d?.tileBlock) return;
+    const v = clamp(Math.round(Number(from.value) || 1), 1, 255);
+    if (v === d.tileBlock) return syncBank();
+    edit(
+      'Move a block of tiles',
+      () => {
+        d.tileBlock = v;
         syncPackedTilesets();
       },
       ['drawings', 'tilesets'],
@@ -931,8 +986,17 @@ function syncFacts(d) {
   };
   $('dwFacts').replaceChildren(
     fact(`${d.width} × ${d.height}`, 'Size and tile lines', 'dwSizeToggle'),
-    fact(bank ? `${bank.name} bank` : 'Not packed', 'The tile bank it packs into', 'dwTilesToggle', !bank),
-    fact(d.sprite ? 'Sprite' : 'Not a sprite', 'Use it as a sprite: origin, boxes and animations', 'dwSpriteToggle'),
+    fact(
+      bank ? `${bank.name} bank` : 'Not packed',
+      'The tile bank it packs into',
+      'dwTilesToggle',
+      !bank,
+    ),
+    fact(
+      d.sprite ? 'Sprite' : 'Not a sprite',
+      'Use it as a sprite: origin, boxes and animations',
+      'dwSpriteToggle',
+    ),
   );
 }
 
@@ -1879,7 +1943,9 @@ buildColorEditor();
 buildOpacity();
 buildPreview();
 buildSpritePanel({ drawing, frame: () => dw.frame, edit, paint: paintPixels });
-new MutationObserver(() => syncSpritePanel()).observe($('dwSpritePanel'), { attributeFilter: ['hidden'] });
+new MutationObserver(() => syncSpritePanel()).observe($('dwSpritePanel'), {
+  attributeFilter: ['hidden'],
+});
 buildLayerBar();
 buildReferencePanel();
 buildRails();

@@ -38,8 +38,8 @@ suite(
     await clickElement('#anCreateShape');
     await until(`document.querySelector('#scNew').checkVisibility()`);
     // Create the source tileset, then the shape, using the same controls as a user.
-    await clickElement('[data-view="tiles"]');
-    await clickElement('#emptyNew');
+    await clickElement('[data-view="banks"]');
+    await clickElement('#tbEmptyNew');
     await clickElement('[data-view="shapes"]');
     await clickElement('#scNew');
     await until(`document.querySelector('#scSprites').children.length === 1`);

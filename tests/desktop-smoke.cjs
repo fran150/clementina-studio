@@ -33,7 +33,7 @@ suite(
     assert.equal(start.tilesets, 0);
     assert.equal(
       start.keys,
-      'activeConfigId,animations,backgrounds,builder,instruments,overlays,paletteConfigs,paletteLibrary,shapes,songs,sounds,tilesets',
+      'activeConfigId,animations,backgrounds,builder,data,drawings,guides,instruments,overlays,paletteConfigs,paletteLibrary,referenceImages,shapes,songs,sounds,stamps,tilesets',
     );
 
     // A tile records the palette bank it was drawn against, and nothing more:

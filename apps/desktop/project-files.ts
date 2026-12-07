@@ -114,6 +114,7 @@ const KIND_NAMES: Record<string, string> = {
   instruments: 'instrument',
   sounds: 'sound',
   songs: 'song',
+  data: 'data',
 };
 
 /**

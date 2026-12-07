@@ -17,7 +17,14 @@ const el = (tag, props = {}, ...children) => {
   return e;
 };
 const num = (value, onchange, title, min = -512, max = 832) =>
-  el('input', { type: 'number', value: String(value), min: String(min), max: String(max), title, onchange: (e) => onchange(Math.round(Number(e.target.value) || 0)) });
+  el('input', {
+    type: 'number',
+    value: String(value),
+    min: String(min),
+    max: String(max),
+    title,
+    onchange: (e) => onchange(Math.round(Number(e.target.value) || 0)),
+  });
 
 /** The ink bounds of every frame together, in drawing pixels. */
 function artBounds(d) {
@@ -34,13 +41,17 @@ function artBounds(d) {
           x1 = Math.max(x1, x);
           y1 = Math.max(y1, y);
         }
-  return x1 < 0 ? { x: 0, y: 0, width: d.width, height: d.height } : { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
+  return x1 < 0
+    ? { x: 0, y: 0, width: d.width, height: d.height }
+    : { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
 }
 
 /** The bank most hand-made shapes use: the one the game shows sprites from. */
 function spriteBank(d) {
   const counts = new Map();
-  for (const s of shapes) if (!s.id.includes(`drawn-${d.id}-`)) counts.set(s.tilesetId, (counts.get(s.tilesetId) ?? 0) + 1);
+  for (const s of shapes)
+    if (!s.id.includes(`drawn-${d.id}-`))
+      counts.set(s.tilesetId, (counts.get(s.tilesetId) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
@@ -54,13 +65,20 @@ function change(label, fn) {
 /** Builds the panel; `options` gives the drawing, the frame, edit() and paint(). */
 export function buildSpritePanel(options) {
   ctx = options;
-  $('dwSpriteOn').onchange = (e) =>
-    change(e.target.checked ? 'Use the drawing as a sprite' : 'Stop using the drawing as a sprite', (d) => {
-      if (e.target.checked) d.sprite = d.sprite ?? newSprite(d);
+  $('dwSpriteOn').onchange = (e) => {
+    const on = /** @type {HTMLInputElement} */ (e.target).checked;
+    change(on ? 'Use the drawing as a sprite' : 'Stop using the drawing as a sprite', (d) => {
+      if (on) d.sprite = d.sprite ?? newSprite(d);
       else delete d.sprite;
     });
+  };
+  /** @type {Array<[string, (d: any) => number[], string]>} */
   const presets = [
-    ['Feet', (d) => [Math.floor(d.width / 2), d.height], 'The bottom middle: where a character stands'],
+    [
+      'Feet',
+      (d) => [Math.floor(d.width / 2), d.height],
+      'The bottom middle: where a character stands',
+    ],
     ['Center', (d) => [Math.floor(d.width / 2), Math.floor(d.height / 2)], 'The middle'],
     ['Top', (d) => [Math.floor(d.width / 2), 0], 'The top middle: where something hangs from'],
   ];
@@ -124,8 +142,10 @@ export function syncSpritePanel() {
     oy = /** @type {HTMLInputElement} */ ($('dwOriginY'));
   if (document.activeElement !== ox) ox.value = String(s.originX);
   if (document.activeElement !== oy) oy.value = String(s.originY);
-  ox.onchange = () => change('Move the origin', (d) => (d.sprite.originX = Math.round(Number(ox.value) || 0)));
-  oy.onchange = () => change('Move the origin', (d) => (d.sprite.originY = Math.round(Number(oy.value) || 0)));
+  ox.onchange = () =>
+    change('Move the origin', (d) => (d.sprite.originX = Math.round(Number(ox.value) || 0)));
+  oy.onchange = () =>
+    change('Move the origin', (d) => (d.sprite.originY = Math.round(Number(oy.value) || 0)));
   // Boxes
   const boxes = $('dwBoxList');
   boxes.replaceChildren(
@@ -138,10 +158,26 @@ export function syncSpritePanel() {
           value: b.type,
           title: 'What the box is, for the game: body, hit, enemy…',
           className: 'dwName',
-          onchange: (e) => change('Name the box', (d) => (d.sprite.hitboxes[i].type = e.target.value.trim().replace(/[^A-Za-z0-9_]/g, '_') || 'box')),
+          onchange: (e) =>
+            change(
+              'Name the box',
+              (d) =>
+                (d.sprite.hitboxes[i].type =
+                  e.target.value.trim().replace(/[^A-Za-z0-9_]/g, '_') || 'box'),
+            ),
         }),
         ...['x', 'y', 'width', 'height'].map((k) =>
-          num(b[k], (v) => change('Resize the box', (d) => (d.sprite.hitboxes[i][k] = k === 'width' || k === 'height' ? Math.max(1, v) : v)), k, k === 'width' || k === 'height' ? 1 : -512),
+          num(
+            b[k],
+            (v) =>
+              change(
+                'Resize the box',
+                (d) =>
+                  (d.sprite.hitboxes[i][k] = k === 'width' || k === 'height' ? Math.max(1, v) : v),
+              ),
+            k,
+            k === 'width' || k === 'height' ? 1 : -512,
+          ),
         ),
         el('input', {
           type: 'text',
@@ -151,12 +187,20 @@ export function syncSpritePanel() {
           className: 'dwFrames',
           onchange: (e) =>
             change('Choose the box frames', (d) => {
-              const list = e.target.value.split(',').map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n >= 1 && n <= d.frames.length);
+              const list = e.target.value
+                .split(',')
+                .map((x) => Number(x.trim()))
+                .filter((n) => Number.isInteger(n) && n >= 1 && n <= d.frames.length);
               if (list.length) d.sprite.hitboxes[i].frames = list;
               else delete d.sprite.hitboxes[i].frames;
             }),
         }),
-        el('button', { type: 'button', textContent: '×', title: 'Delete the box', onclick: () => change('Delete the box', (d) => d.sprite.hitboxes.splice(i, 1)) }),
+        el('button', {
+          type: 'button',
+          textContent: '×',
+          title: 'Delete the box',
+          onclick: () => change('Delete the box', (d) => d.sprite.hitboxes.splice(i, 1)),
+        }),
       ),
     ),
   );
@@ -172,24 +216,48 @@ export function syncSpritePanel() {
           type: 'text',
           value: a.name,
           className: 'dwName',
-          title: 'The animation\'s name: the game plays it as ANIM_' + a.name.toUpperCase(),
-          onchange: (e) => change('Rename the animation', (d) => (d.sprite.animations[i].name = e.target.value.trim())),
+          title: "The animation's name: the game plays it as ANIM_" + a.name.toUpperCase(),
+          onchange: (e) =>
+            change(
+              'Rename the animation',
+              (d) => (d.sprite.animations[i].name = e.target.value.trim()),
+            ),
         }),
         el('input', {
           type: 'text',
           value: a.frames,
           className: 'dwFrames' + (error ? ' invalid' : ''),
           title: error || 'Frames to play: 1-4, R2 mirrored, 4:30 for 30 ticks',
-          onchange: (e) => change('Change the animation frames', (d) => (d.sprite.animations[i].frames = e.target.value.trim())),
+          onchange: (e) =>
+            change(
+              'Change the animation frames',
+              (d) => (d.sprite.animations[i].frames = e.target.value.trim()),
+            ),
         }),
-        num(a.ticks, (v) => change('Change the animation speed', (d) => (d.sprite.animations[i].ticks = Math.max(1, Math.min(255, v)))), 'Ticks per frame (60 a second)', 1, 255),
+        num(
+          a.ticks,
+          (v) =>
+            change(
+              'Change the animation speed',
+              (d) => (d.sprite.animations[i].ticks = Math.max(1, Math.min(255, v))),
+            ),
+          'Ticks per frame (60 a second)',
+          1,
+          255,
+        ),
         el('button', {
           type: 'button',
           textContent: preview.timer && preview.name === a.name ? '■' : '▶',
           title: 'Play it below',
-          onclick: () => (preview.timer && preview.name === a.name ? stopPreview() : startPreview(a.name)),
+          onclick: () =>
+            preview.timer && preview.name === a.name ? stopPreview() : startPreview(a.name),
         }),
-        el('button', { type: 'button', textContent: '×', title: 'Delete the animation', onclick: () => change('Delete the animation', (d) => d.sprite.animations.splice(i, 1)) }),
+        el('button', {
+          type: 'button',
+          textContent: '×',
+          title: 'Delete the animation',
+          onclick: () => change('Delete the animation', (d) => d.sprite.animations.splice(i, 1)),
+        }),
       );
     }),
   );
@@ -214,7 +282,9 @@ function drawSpritePreview() {
   g.fillStyle = '#000';
   g.fillRect(0, 0, c.width, c.height);
   const seq = currentSequence();
-  const step = seq ? seq.steps[preview.step % seq.steps.length] : { frame: ctx.frame(), mirror: false };
+  const step = seq
+    ? seq.steps[preview.step % seq.steps.length]
+    : { frame: ctx.frame(), mirror: false };
   g.save();
   if (step.mirror) {
     // A mirrored frame turns about the origin, as the game does.
@@ -233,10 +303,13 @@ function startPreview(name) {
     if (!seq || panel().hidden) return stopPreview();
     drawSpritePreview();
     const st = seq.steps[preview.step % seq.steps.length];
-    preview.timer = setTimeout(() => {
-      preview.step++;
-      tick();
-    }, ((st.ticks ?? seq.a.ticks) * 1000) / 60);
+    preview.timer = window.setTimeout(
+      () => {
+        preview.step++;
+        tick();
+      },
+      ((st.ticks ?? seq.a.ticks) * 1000) / 60,
+    );
   };
   tick();
   syncSpritePanel();

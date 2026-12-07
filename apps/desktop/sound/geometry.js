@@ -12,6 +12,7 @@ import {
   PITCH_HIGH,
   PITCH_LOW,
   RULER_H,
+  WAVE_ROWS,
   frames,
   sf,
 } from './model.js';
@@ -60,7 +61,7 @@ export function valueAt(lane, clientY) {
       return A().noteFrequency(sf.snap ? Math.round(s) : s);
     }
     case 'wave':
-      return Math.min(4, Math.floor(t * 5));
+      return WAVE_ROWS[Math.min(WAVE_ROWS.length - 1, Math.floor(t * WAVE_ROWS.length))].value;
     case 'gate':
       return true;
     default:

@@ -3,6 +3,8 @@
 import { $ } from '../dom.js';
 import { builderSettings } from '../state.js';
 import { assign, bu, chooseSlot, edit, el, entry, hex, key, references, slots } from './model.js';
+import { data } from '../state.js';
+import { dataBytes, deleteData, hexDump, renameData, replaceData } from './data.js';
 import { remove } from './slots.js';
 
 function field(parent, label, value, change, type = 'text') {
@@ -107,6 +109,18 @@ export function renderProps() {
         }),
       );
     }
+    const item = a.kind === 'data' && data.find((d) => d.id === a.id);
+    if (item) {
+      const bytes = dataBytes(item);
+      field(p, 'Name', item.name, (name) => renameData(item.id, name));
+      p.append(el('p', `${bytes.length.toLocaleString()} bytes, loaded as they are.`));
+      p.append(el('pre', hexDump(bytes), 'buHex'));
+      const replace = el('button', 'Replace…'),
+        del = el('button', 'Delete data');
+      replace.onclick = () => replaceData(item.id);
+      del.onclick = () => deleteData(item.id);
+      p.append(replace, del);
+    }
     const ref = references[a.kind];
     p.append(
       el('h3', 'Runtime routines'),
@@ -116,9 +130,7 @@ export function renderProps() {
       ),
     );
     const modules = [
-      'load.s',
-      'relocate.s',
-      ref.module,
+      ...new Set(['load.s', 'relocate.s', ref.module]),
       ...(a.kind === 'background'
         ? ['bg_load.s']
         : a.kind === 'sprites'

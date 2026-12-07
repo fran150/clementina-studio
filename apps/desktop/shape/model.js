@@ -81,7 +81,12 @@ const history = ProjectHistory.editor({
 });
 export const checkpoint = history.checkpoint;
 /** An undoable edit; one that would change a shape made from a drawing is taken back. */
-export const edit = (...args) => guardDrawn(() => history.edit(...args), () => shapes, 'shape');
+export const edit = (/** @type {[string | (() => void), ...any[]]} */ ...args) =>
+  guardDrawn(
+    () => history.edit(...args),
+    () => shapes,
+    'shape',
+  );
 
 /** Hides the tiles that follow the pointer while placing. */
 export function hideGhost() {

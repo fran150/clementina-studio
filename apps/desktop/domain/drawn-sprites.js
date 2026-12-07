@@ -37,7 +37,10 @@ export const drawnFrom = (asset, drawings) =>
 
 /** A drawing's name as the start of assembly names: bear-cub → bear_cub. */
 export const spriteBase = (name) =>
-  String(name).replace(/[^A-Za-z0-9_]+/g, '_').replace(/^[^A-Za-z]+/, '').slice(0, 28) || 'sprite';
+  String(name)
+    .replace(/[^A-Za-z0-9_]+/g, '_')
+    .replace(/^[^A-Za-z]+/, '')
+    .slice(0, 28) || 'sprite';
 
 /** A new sprite setup for drawing `d`: origin between the feet, one box around the art. */
 export function newSprite(d) {
@@ -53,20 +56,37 @@ export function newSprite(d) {
  * The steps of a frame sequence: "1-4" plays frames 1 to 4, "R2" frame 2
  * mirrored, "4:30" frame 4 for 30 ticks; commas separate steps.
  * Returns {steps: [{frame (from 0), mirror, ticks?}], error}.
+ *
+ * @param {unknown} text
+ * @param {number} count
+ * @returns {{ steps: Array<{ frame: number, mirror: boolean, ticks?: number }>, error: string }}
  */
 export function readSequence(text, count) {
   const steps = [];
-  const parts = String(text ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  if (!parts.length) return { steps: Array.from({ length: count }, (_, i) => ({ frame: i, mirror: false })), error: '' };
+  const parts = String(text ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!parts.length)
+    return {
+      steps: Array.from({ length: count }, (_, i) => ({ frame: i, mirror: false })),
+      error: '',
+    };
   for (const part of parts) {
     const m = /^(R)?(\d+)(?:-(\d+))?(?::(\d+))?$/i.exec(part);
-    if (!m) return { steps: [], error: `"${part}" is not a frame: write 3, 1-4, R2 (mirrored) or 4:30 (30 ticks).` };
+    if (!m)
+      return {
+        steps: [],
+        error: `"${part}" is not a frame: write 3, 1-4, R2 (mirrored) or 4:30 (30 ticks).`,
+      };
     const from = Number(m[2]),
       to = Number(m[3] ?? m[2]),
       ticks = m[4] === undefined ? undefined : Number(m[4]);
     for (const n of [from, to])
-      if (n < 1 || n > count) return { steps: [], error: `There is no frame ${n}; the drawing has ${count}.` };
-    if (ticks !== undefined && (ticks < 1 || ticks > 255)) return { steps: [], error: `${ticks} ticks: write 1 to 255.` };
+      if (n < 1 || n > count)
+        return { steps: [], error: `There is no frame ${n}; the drawing has ${count}.` };
+    if (ticks !== undefined && (ticks < 1 || ticks > 255))
+      return { steps: [], error: `${ticks} ticks: write 1 to 255.` };
     const dir = to >= from ? 1 : -1;
     for (let n = from; ; n += dir) {
       steps.push({ frame: n - 1, mirror: !!m[1], ...(ticks === undefined ? {} : { ticks }) });
@@ -84,7 +104,11 @@ export function readSequence(text, count) {
  * hand, which a made one may not reuse. Returns {shapes, animations, problems},
  * problems by drawing id.
  */
-export function drawnAssets(drawings, placementsOf, taken = { shapes: new Set(), animations: new Set() }) {
+export function drawnAssets(
+  drawings,
+  placementsOf,
+  taken = { shapes: new Set(), animations: new Set() },
+) {
   const shapes = [],
     animations = [],
     problems = {};
@@ -109,10 +133,12 @@ export function drawnAssets(drawings, placementsOf, taken = { shapes: new Set(),
     const ids = d.frames.map((_, i) => drawnShapeId(d, i));
     d.frames.forEach((_, i) => {
       const name = `${base}_${i + 1}`;
-      if (shapeNames.has(name.toLowerCase())) problem(d, `A shape named ${name} already exists: rename the drawing or that shape.`);
+      if (shapeNames.has(name.toLowerCase()))
+        problem(d, `A shape named ${name} already exists: rename the drawing or that shape.`);
       shapeNames.add(name.toLowerCase());
       const cells = placed[i] ?? [];
-      if (cells.length > 64) problem(d, `Frame ${i + 1} needs ${cells.length} sprites; a shape holds 64.`);
+      if (cells.length > 64)
+        problem(d, `Frame ${i + 1} needs ${cells.length} sprites; a shape holds 64.`);
       const hitboxes = (s.hitboxes ?? [])
         .filter((b) => !b.frames?.length || b.frames.includes(i + 1))
         .map((b) => ({ x: b.x - ox, y: b.y - oy, width: b.width, height: b.height, type: b.type }));

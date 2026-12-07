@@ -6,7 +6,14 @@ import { encodeProject, decodeProject, emptyProject } from '../dist/packages/ass
 import { fromStudioProjectV2, toStudioProjectV2 } from '@clementina/project';
 import { gameTypes } from '@clementina/build';
 
-const cell = (tile) => ({ tile, paletteBank: 0, flipX: false, flipY: false, priority: false, chrAlt: false });
+const cell = (tile) => ({
+  tile,
+  paletteBank: 0,
+  flipX: false,
+  flipY: false,
+  priority: false,
+  chrAlt: false,
+});
 
 function project() {
   const p = emptyProject();
@@ -73,6 +80,12 @@ test('the portable project keeps them, and the hit types are numbered by name', 
   assert.deepEqual(gameTypes(portable).hits, ['body', 'ice', 'solid']);
   const studio = toStudioProjectV2(portable);
   assert.deepEqual(studio.stamps[0].boxes, [{ x: 0, y: 0, width: 16, height: 8, type: 'ice' }]);
-  assert.deepEqual(studio.backgrounds[0].objects[0], { id: 'seal-1', type: 'seal', x: 12, y: 8, value: 1 });
+  assert.deepEqual(studio.backgrounds[0].objects[0], {
+    id: 'seal-1',
+    type: 'seal',
+    x: 12,
+    y: 8,
+    value: 1,
+  });
   assert.deepEqual(studio.shapes[0].hitboxes[0].type, 'body');
 });

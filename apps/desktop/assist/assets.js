@@ -30,11 +30,27 @@ import { markDirty } from '../status.js';
 import { changeLabel, changeSummary, locked, recordChange } from './changes.js';
 import { pngContent } from './render.js';
 
-const PARTS = ['palettes', 'tilesets', 'drawings', 'shapes', 'animations', 'backgrounds', 'overlays', 'stamps', 'instruments', 'sounds', 'songs', 'builder'];
+const PARTS = [
+  'palettes',
+  'tilesets',
+  'drawings',
+  'shapes',
+  'animations',
+  'backgrounds',
+  'overlays',
+  'stamps',
+  'instruments',
+  'sounds',
+  'songs',
+  'builder',
+];
 /** The project's parts as the asset operations take them, `writable` copied. */
 function partsFor(writable) {
   return Object.fromEntries(
-    PARTS.map((n) => [n, n === writable ? structuredClone(projectParts[n].get()) : projectParts[n].get()]),
+    PARTS.map((n) => [
+      n,
+      n === writable ? structuredClone(projectParts[n].get()) : projectParts[n].get(),
+    ]),
   );
 }
 /** A part as the saved project holds it. */
@@ -43,7 +59,10 @@ function asSaved(name, value) {
   if (name === 'drawings') return { drawings: value.map(storedDrawing) };
   return { [name]: value };
 }
-const text = (value) => ({ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 1) });
+const text = (value) => ({
+  type: 'text',
+  text: typeof value === 'string' ? value : JSON.stringify(value, null, 1),
+});
 const UNDO_NOTE = 'It shows in Studio now; the user can undo it in one step.';
 
 /**
@@ -56,10 +75,15 @@ async function change(part, args, fallback, run) {
   const before = JSON.stringify(projectParts[part].get());
   const parts = partsFor(part);
   const done = run(parts);
-  const problem = await window.studio.assistValidate?.({ ...studioProject(), ...asSaved(part, parts[part]) });
+  const problem = await window.studio.assistValidate?.({
+    ...studioProject(),
+    ...asSaved(part, parts[part]),
+  });
   if (problem) throw new Error(`Studio can't take that change: ${problem}`);
   if (JSON.stringify(projectParts[part].get()) !== before)
-    throw new Error('The user changed the project while Studio was checking yours. Read it again and resend.');
+    throw new Error(
+      'The user changed the project while Studio was checking yours. Read it again and resend.',
+    );
   ProjectHistory.checkpoint([part], changeLabel(summary));
   projectParts[part].set(parts[part]);
   markDirty();
@@ -98,7 +122,11 @@ function gridPicture(kind, asset, region, scale) {
 }
 /** The picture of a grid asset's region: at most 80 × 50 cells, scaled to stay under 1280 pixels. */
 function picture(kind, asset, region) {
-  const r = cellRows(asset, { ...region, width: Math.min(80, region?.width ?? 80), height: Math.min(50, region?.height ?? 50) }).region;
+  const r = cellRows(asset, {
+    ...region,
+    width: Math.min(80, region?.width ?? 80),
+    height: Math.min(50, region?.height ?? 50),
+  }).region;
   let scale = 3;
   while (scale > 1 && r.width * 8 * scale > 1280) scale--;
   return { region: r, image: pngContent(gridPicture(kind, asset, r, scale)) };
@@ -108,7 +136,9 @@ function gridResult(done, kind, key, region) {
   const asset = findAsset(partsFor(), kind, key);
   const shown = picture(kind, asset, region ?? { x: 0, y: 0 });
   return [
-    text(`${done}. ${UNDO_NOTE} Studio's rendering of cells ${shown.region.x},${shown.region.y} (${shown.region.width} × ${shown.region.height}):`),
+    text(
+      `${done}. ${UNDO_NOTE} Studio's rendering of cells ${shown.region.x},${shown.region.y} (${shown.region.width} × ${shown.region.height}):`,
+    ),
     shown.image,
   ];
 }
@@ -144,24 +174,35 @@ export const assetTools = {
     const kind = kindArg(args);
     if (kind === 'builder') return [text(readBuilder(partsFor()))];
     const parts = partsFor();
+    /** @type {Array<{ type: string, text?: string, mimeType?: string, data?: string }>} */
     const out = [text(readAsset(parts, kind, args.name, { region: args.region }))];
     if (KINDS[kind].grid && args.picture !== false) {
       const shown = picture(kind, findAsset(parts, kind, args.name), args.region ?? { x: 0, y: 0 });
-      out.push(text(`Studio's rendering of cells ${shown.region.x},${shown.region.y} (${shown.region.width} × ${shown.region.height}):`), shown.image);
+      out.push(
+        text(
+          `Studio's rendering of cells ${shown.region.x},${shown.region.y} (${shown.region.width} × ${shown.region.height}):`,
+        ),
+        shown.image,
+      );
     }
     return out;
   },
   async create_asset(args) {
     const kind = kindArg(args);
-    if (kind === 'builder') throw new Error('The Builder has settings, not assets: use update_asset.');
+    if (kind === 'builder')
+      throw new Error('The Builder has settings, not assets: use update_asset.');
     const spec = { ...(args.asset ?? {}), name: args.name ?? args.asset?.name };
-    const done = await change(KINDS[kind].part, args, `Make ${kind} ${spec.name}`, (p) => createAsset(p, kind, spec, { newId }));
+    const done = await change(KINDS[kind].part, args, `Make ${kind} ${spec.name}`, (p) =>
+      createAsset(p, kind, spec, { newId }),
+    );
     return KINDS[kind].grid ? gridResult(done, kind, spec.name) : [text(`${done}. ${UNDO_NOTE}`)];
   },
   async update_asset(args) {
     const kind = kindArg(args);
     if (kind === 'builder') {
-      const done = await change('builder', args, 'Change the Builder settings', (p) => updateBuilder(p, args.changes));
+      const done = await change('builder', args, 'Change the Builder settings', (p) =>
+        updateBuilder(p, args.changes),
+      );
       return [text(`${done}. ${UNDO_NOTE}`)];
     }
     const name = args.changes?.name ?? args.name;
@@ -185,14 +226,27 @@ export const assetTools = {
       paintCells(p, kind, args.name, { col, row, rows: args.rows }),
     );
     const width = Math.max(...(args.rows ?? ['']).map((r) => String(r).trim().split(/\s+/).length));
-    return gridResult(done, kind, args.name, { x: Math.max(0, col - 2), y: Math.max(0, row - 2), width: width + 4, height: (args.rows?.length ?? 1) + 4 });
+    return gridResult(done, kind, args.name, {
+      x: Math.max(0, col - 2),
+      y: Math.max(0, row - 2),
+      width: width + 4,
+      height: (args.rows?.length ?? 1) + 4,
+    });
   },
   async place_stamp(args) {
-    const done = await change('backgrounds', args, `Stamp ${args.stamp} on ${args.background}`, (p) =>
-      placeStamp(p, args.background, args.stamp, args.col, args.row),
+    const done = await change(
+      'backgrounds',
+      args,
+      `Stamp ${args.stamp} on ${args.background}`,
+      (p) => placeStamp(p, args.background, args.stamp, args.col, args.row),
     );
     const s = findAsset(partsFor(), 'stamp', args.stamp);
-    return gridResult(done, 'background', args.background, { x: Math.max(0, args.col - 2), y: Math.max(0, args.row - 2), width: s.width + 4, height: s.height + 4 });
+    return gridResult(done, 'background', args.background, {
+      x: Math.max(0, args.col - 2),
+      y: Math.max(0, args.row - 2),
+      width: s.width + 4,
+      height: s.height + 4,
+    });
   },
   async edit_map_layers(args) {
     const done = await change('backgrounds', args, `Edit the layers of ${args.background}`, (p) =>
@@ -214,13 +268,21 @@ export const assetTools = {
     const index = KINDS[kind].list(partsFor()).indexOf(asset);
     const row = document.querySelector(`#${list} .assetRow[data-index="${index}"]`);
     if (row instanceof HTMLElement) row.click();
-    return [text(row ? `Showing ${kind} ${asset.name} in the ${view} editor.` : `Opened the ${view} editor; select ${asset.name} there.`)];
+    return [
+      text(
+        row
+          ? `Showing ${kind} ${asset.name} in the ${view} editor.`
+          : `Opened the ${view} editor; select ${asset.name} there.`,
+      ),
+    ];
   },
   undo_last_change() {
     const label = ProjectHistory.lastLabel();
     if (!label) throw new Error('There is nothing to undo.');
     if (!label.startsWith('Assist:'))
-      throw new Error(`The newest step is the user's own (${label}): ask the user to undo instead.`);
+      throw new Error(
+        `The newest step is the user's own (${label}): ask the user to undo instead.`,
+      );
     ProjectHistory.undo();
     return [text(`Undid "${label.slice(8)}". The user can redo it.`)];
   },

@@ -60,7 +60,8 @@ export const KINDS = {
     part: 'animations',
     list: (p) => p.animations,
     names: SYMBOL_NAME,
-    make: (id, name, spec, p) => newAnimation(id, name, spec.frames?.[0]?.shapeId ?? p.shapes[0]?.id),
+    make: (id, name, spec, p) =>
+      newAnimation(id, name, spec.frames?.[0]?.shapeId ?? p.shapes[0]?.id),
   },
   background: {
     part: 'backgrounds',
@@ -83,7 +84,15 @@ export const KINDS = {
     grid: true,
     make: (id, name, spec, p) => {
       const tilesetId = spec.tilesetId ?? p.tilesets[0]?.id;
-      return { id, name, width: 1, height: 1, tilesetId, altTilesetId: tilesetId, cells: [blankCell()] };
+      return {
+        id,
+        name,
+        width: 1,
+        height: 1,
+        tilesetId,
+        altTilesetId: tilesetId,
+        cells: [blankCell()],
+      };
     },
   },
   instrument: { part: 'instruments', list: (p) => p.instruments, names: SYMBOL_NAME },
@@ -104,7 +113,8 @@ export function kindOf(kind) {
 export function findAsset(parts, kind, key) {
   const list = kindOf(kind).list(parts);
   const wanted = String(key ?? '').toLowerCase();
-  const found = list.find((a) => a.id === key) ?? list.find((a) => a.name?.toLowerCase() === wanted);
+  const found =
+    list.find((a) => a.id === key) ?? list.find((a) => a.name?.toLowerCase() === wanted);
   if (!found)
     throw new Error(
       `No ${kind} named "${key}". There are: ${list.map((a) => a.name).join(', ') || 'none'}.`,
@@ -175,7 +185,8 @@ function clipRegion(r, width, height) {
 /** Writes token rows into a grid with their top-left cell at (col, row); returns how many cells changed. */
 export function paintRows(asset, col, row, rows) {
   const { width, height } = gridSize(asset);
-  if (!Array.isArray(rows) || !rows.length) throw new Error('Send rows: one string of cell tokens per row.');
+  if (!Array.isArray(rows) || !rows.length)
+    throw new Error('Send rows: one string of cell tokens per row.');
   let changed = 0;
   rows.forEach((line, dy) => {
     const tokens = String(line).trim().split(/\s+/);
@@ -199,6 +210,11 @@ const hex = (colors) => colors.map((v) => css565ToInput(v));
  * An asset as an agent reads it: its own data, with cells as token rows
  * (optionally only `region`, in cells), colors as #rrggbb, and a tileset's
  * tile pixels left out (they come from the drawings).
+ *
+ * @param {any} parts
+ * @param {string} kind
+ * @param {string} key
+ * @param {{ region?: { x: number, y: number, width: number, height: number } }} [options]
  */
 export function readAsset(parts, kind, key, { region } = {}) {
   const k = kindOf(kind),
@@ -270,16 +286,27 @@ function applyFields(kind, a, changes) {
     if (extra.length)
       throw new Error(
         `A ${kind} can change only ${k.fields.join(', ')} here` +
-          (kind === 'drawing' ? '; draw its art with draw_drawing.' : kind === 'tileset' ? '; its tiles come from the drawings packed into it.' : '.'),
+          (kind === 'drawing'
+            ? '; draw its art with draw_drawing.'
+            : kind === 'tileset'
+              ? '; its tiles come from the drawings packed into it.'
+              : '.'),
       );
   }
   if (kind === 'palette' && c.colors) c.colors = colors565(c.colors);
   if (k.grid) {
-    if (kind === 'overlay' && ('width' in c || 'height' in c)) throw new Error('An overlay is always 40 × 25.');
+    if (kind === 'overlay' && ('width' in c || 'height' in c))
+      throw new Error('An overlay is always 40 × 25.');
     if ('width' in c || 'height' in c) {
       const width = c.width ?? a.width,
         height = c.height ?? a.height;
-      if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || !sizeFits(width, height))
+      if (
+        !Number.isInteger(width) ||
+        !Number.isInteger(height) ||
+        width < 1 ||
+        height < 1 ||
+        !sizeFits(width, height)
+      )
         throw new Error(`${width} × ${height} is not a size this ${kind} can have.`);
       a.cells = resizedCells(a, width, height);
       a.width = width;
@@ -305,7 +332,8 @@ export function createAsset(parts, kind, spec, { newId }) {
     list = k.list(parts);
   const { name, ...rest } = spec ?? {};
   checkName(kind, list, name);
-  if (kind === 'drawing') throw new Error('Make a drawing with draw_drawing (give it a width and height).');
+  if (kind === 'drawing')
+    throw new Error('Make a drawing with draw_drawing (give it a width and height).');
   if (list.length >= 255) throw new Error(`A project holds at most 255 of each kind.`);
   let a;
   if (k.make) {
@@ -315,7 +343,8 @@ export function createAsset(parts, kind, spec, { newId }) {
     if ('id' in rest) throw new Error('Leave the id out: Studio gives the new asset one.');
     a = { id: newId(), name, ...structuredClone(rest) };
   }
-  if (kind === 'animation' && a.frames.length > MAX_FRAMES) throw new Error(`An animation has at most ${MAX_FRAMES} frames.`);
+  if (kind === 'animation' && a.frames.length > MAX_FRAMES)
+    throw new Error(`An animation has at most ${MAX_FRAMES} frames.`);
   list.push(a);
   return `made ${kind} ${name}`;
 }
@@ -328,7 +357,8 @@ const madeHere = (parts, kind, a) =>
 export function updateAsset(parts, kind, key, changes, { locked = new Set() } = {}) {
   const a = findAsset(parts, kind, key),
     k = kindOf(kind);
-  if (kind === 'shape' && locked.has(a.id)) throw new Error(`The user locked shape ${a.name}: leave it as it is.`);
+  if (kind === 'shape' && locked.has(a.id))
+    throw new Error(`The user locked shape ${a.name}: leave it as it is.`);
   if (isDrawn(a)) throw new Error(madeHere(parts, kind, a));
   if (!changes || typeof changes !== 'object' || !Object.keys(changes).length)
     throw new Error('Send changes: the fields to set.');
@@ -343,7 +373,9 @@ export function usersOf(parts, kind, a) {
   const named = (list, test) => list.filter(test).map((x) => x.name);
   switch (kind) {
     case 'palette':
-      return named(parts.palettes.paletteConfigs, (c) => c.banks.includes(a.id)).map((n) => `config ${n}`);
+      return named(parts.palettes.paletteConfigs, (c) => c.banks.includes(a.id)).map(
+        (n) => `config ${n}`,
+      );
     case 'tileset':
       return [
         ...named(parts.shapes, (s) => s.tilesetId === a.id).map((n) => `shape ${n}`),
@@ -353,9 +385,13 @@ export function usersOf(parts, kind, a) {
         ...named(parts.drawings, (d) => d.tileset === a.id).map((n) => `drawing ${n}`),
       ];
     case 'shape':
-      return named(parts.animations, (x) => x.frames.some((f) => f.shapeId === a.id)).map((n) => `animation ${n}`);
+      return named(parts.animations, (x) => x.frames.some((f) => f.shapeId === a.id)).map(
+        (n) => `animation ${n}`,
+      );
     case 'instrument':
-      return named(parts.songs, (s) => JSON.stringify(s).includes(`"${a.id}"`)).map((n) => `song ${n}`);
+      return named(parts.songs, (s) => JSON.stringify(s).includes(`"${a.id}"`)).map(
+        (n) => `song ${n}`,
+      );
     default:
       return [];
   }
@@ -366,9 +402,11 @@ export function deleteAsset(parts, kind, key, { locked = new Set() } = {}) {
   const k = kindOf(kind),
     a = findAsset(parts, kind, key),
     list = k.list(parts);
-  if (kind === 'shape' && locked.has(a.id)) throw new Error(`The user locked shape ${a.name}: leave it as it is.`);
+  if (kind === 'shape' && locked.has(a.id))
+    throw new Error(`The user locked shape ${a.name}: leave it as it is.`);
   if (isDrawn(a)) throw new Error(madeHere(parts, kind, a));
-  if (kind === 'paletteConfig' && list.length === 1) throw new Error('The project keeps at least one bank config.');
+  if (kind === 'paletteConfig' && list.length === 1)
+    throw new Error('The project keeps at least one bank config.');
   const users = usersOf(parts, kind, a);
   if (users.length) throw new Error(`${a.name} is still used by ${users.join(', ')}.`);
   list.splice(list.indexOf(a), 1);
@@ -379,7 +417,8 @@ export function deleteAsset(parts, kind, key, { locked = new Set() } = {}) {
 
 /** Paints token rows into a background, overlay or stamp; returns what was done. */
 export function paintCells(parts, kind, key, { col = 0, row = 0, rows }) {
-  if (!kindOf(kind).grid) throw new Error(`A ${kind} has no cells: paint a background, overlay or stamp.`);
+  if (!kindOf(kind).grid)
+    throw new Error(`A ${kind} has no cells: paint a background, overlay or stamp.`);
   const a = findAsset(parts, kind, key);
   const n = paintRows(a, col, row, rows);
   return `painted ${n} cells of ${a.name} at ${col},${row}`;
@@ -393,7 +432,14 @@ export function paintCells(parts, kind, key, { col = 0, row = 0, rows }) {
 export function placeStamp(parts, backgroundKey, stampKey, col, row) {
   const a = findAsset(parts, 'background', backgroundKey),
     s = findAsset(parts, 'stamp', stampKey);
-  if (!Number.isInteger(col) || !Number.isInteger(row) || col < 0 || row < 0 || col >= a.width || row >= a.height)
+  if (
+    !Number.isInteger(col) ||
+    !Number.isInteger(row) ||
+    col < 0 ||
+    row < 0 ||
+    col >= a.width ||
+    row >= a.height
+  )
     throw new Error(`${col},${row} is not a cell of ${a.name} (${a.width} × ${a.height}).`);
   for (let y = 0; y < s.height; y++)
     for (let x = 0; x < s.width; x++) {
@@ -413,7 +459,13 @@ export function placeStamp(parts, backgroundKey, stampKey, col, row) {
     const x = left + b.x,
       y = top + b.y;
     if (x >= right || y >= bottom) continue;
-    a.boxes.push({ x, y, width: Math.min(b.width, right - x), height: Math.min(b.height, bottom - y), type: b.type });
+    a.boxes.push({
+      x,
+      y,
+      width: Math.min(b.width, right - x),
+      height: Math.min(b.height, bottom - y),
+      type: b.type,
+    });
   }
   if (!a.boxes.length) delete a.boxes;
   return `stamped ${s.name} on ${a.name} at ${col},${row}`;
@@ -426,6 +478,11 @@ const within = (b, r) =>
  * pixels. Removing takes boxes wholly inside the given rectangles (of a type,
  * if given), and objects and regions by id, or every object of a type.
  * Returns what was done.
+ *
+ * @param {any} parts
+ * @param {string} key
+ * @param {{ add?: { boxes?: any[], objects?: any[], regions?: any[] },
+ *   remove?: { boxes?: any[], objects?: string[], regions?: string[] } }} changes
  */
 export function editLayers(parts, key, { add = {}, remove = {} }) {
   const a = findAsset(parts, 'background', key);
@@ -433,21 +490,30 @@ export function editLayers(parts, key, { add = {}, remove = {} }) {
   const count = (what, n) => n && done.push(`${what} ${n}`);
   if (remove.boxes?.length) {
     const before = a.boxes?.length ?? 0;
-    a.boxes = (a.boxes ?? []).filter((b) => !remove.boxes.some((r) => within(b, r) && (!r.type || r.type === b.type)));
+    a.boxes = (a.boxes ?? []).filter(
+      (b) => !remove.boxes.some((r) => within(b, r) && (!r.type || r.type === b.type)),
+    );
     count('removed boxes', before - a.boxes.length);
   }
   if (remove.objects?.length) {
     const before = a.objects?.length ?? 0;
-    a.objects = (a.objects ?? []).filter((o) => !remove.objects.includes(o.id) && !remove.objects.includes(`type:${o.type}`));
+    a.objects = (a.objects ?? []).filter(
+      (o) => !remove.objects.includes(o.id) && !remove.objects.includes(`type:${o.type}`),
+    );
     count('removed objects', before - a.objects.length);
   }
   if (remove.regions?.length) {
     const before = a.regions?.length ?? 0;
-    a.regions = (a.regions ?? []).filter((r) => !remove.regions.includes(r.id) && !remove.regions.includes(r.name));
+    a.regions = (a.regions ?? []).filter(
+      (r) => !remove.regions.includes(r.id) && !remove.regions.includes(r.name),
+    );
     count('removed regions', before - a.regions.length);
   }
   if (add.boxes?.length) {
-    a.boxes = [...(a.boxes ?? []), ...add.boxes.map(({ x, y, width, height, type }) => ({ x, y, width, height, type }))];
+    a.boxes = [
+      ...(a.boxes ?? []),
+      ...add.boxes.map(({ x, y, width, height, type }) => ({ x, y, width, height, type })),
+    ];
     count('added boxes', add.boxes.length);
   }
   const uniqueId = (list, base) => {
@@ -467,7 +533,8 @@ export function editLayers(parts, key, { add = {}, remove = {} }) {
     for (const r of add.regions) a.regions.push({ ...r, id: r.id ?? uniqueId(a.regions, r.name) });
     count('added regions', add.regions.length);
   }
-  for (const layer of ['boxes', 'objects', 'regions']) if (a[layer] && !a[layer].length) delete a[layer];
+  for (const layer of ['boxes', 'objects', 'regions'])
+    if (a[layer] && !a[layer].length) delete a[layer];
   if (!done.length) throw new Error('Nothing to add or remove.');
   return `${a.name}: ${done.join(', ')}`;
 }

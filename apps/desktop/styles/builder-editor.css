@@ -227,24 +227,22 @@
   margin: 4px 0;
 }
 @media (max-width: 1100px) {
-  body.studioWorkspace #workflowNav .brand {
-    margin-right: 4px;
-    font-size: 10px;
-  }
-  body.studioWorkspace #workflowNav button[data-view] {
-    padding: 6px 5px;
-  }
-  #workflowNav .navProject {
-    margin-left: 4px;
-    gap: 2px;
-  }
-  #workflowNav #configPicker {
-    max-width: 95px;
-  }
   .buLibrary {
     width: 210px;
   }
   .buProps {
     width: 210px;
   }
+}
+
+/* A data asset's first bytes, as a hex dump. */
+.buHex {
+  font-size: 10px;
+  line-height: 1.35;
+  overflow-x: auto;
+  margin: 6px 0;
+  padding: 6px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 3px;
 }

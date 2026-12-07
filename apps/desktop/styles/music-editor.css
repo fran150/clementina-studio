@@ -91,3 +91,41 @@
   color: var(--ink);
   font-weight: normal;
 }
+
+/* An instrument's start frames: a waveform, a pitch, fixed or not, and remove. */
+.muFrame {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) 48px auto 30px 22px;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.muFrame select,
+.muFrame input[type='number'] {
+  min-width: 0;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 3px 4px;
+  font: inherit;
+  font-size: 11px;
+}
+.muFrame label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text);
+}
+.muFrame output {
+  color: var(--text);
+  text-align: right;
+}
+.muFrame button {
+  padding: 0 5px;
+}
+.muFrameActions {
+  margin: 4px 0 2px;
+}

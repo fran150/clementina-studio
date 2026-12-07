@@ -105,6 +105,26 @@ suite(
       ramp.every((v, i) => !i || v >= ramp[i - 1]),
       'a line must ramp evenly',
     );
+    // The wave lane's rows: each is a waveform bit, painting one stacks it on
+    // the frame's, and erasing a row takes its bit out.
+    await key('B');
+    const waveRow = (r) => (r + 0.5) / 5;
+    await drag([await soundAt(0, 'wave', waveRow(2)), await soundAt(3, 'wave', waveRow(2))]);
+    await drag([await soundAt(1, 'wave', waveRow(1)), await soundAt(2, 'wave', waveRow(1))]);
+    assert.deepEqual(
+      await run(`return sounds[0].frames.slice(0,5).map(f=>f.wave);`),
+      [0x60, 0x70, 0x70, 0x60, 0x40],
+      'rows must combine',
+    );
+    await drag([await soundAt(2, 'wave', waveRow(1)), await soundAt(2, 'wave', waveRow(1))], {
+      button: 'right',
+    });
+    await drag([await soundAt(3, 'wave', waveRow(0)), await soundAt(3, 'wave', waveRow(0))]);
+    assert.deepEqual(
+      await run(`return sounds[0].frames.slice(0,5).map(f=>f.wave);`),
+      [0x60, 0x70, 0x60, 0x68, 0x40],
+      'erasing a row must take its bit out',
+    );
 
     // Select, copy, paste, delete, transpose and reverse frames.
     await key('S');
@@ -211,7 +231,7 @@ suite(
       ),
       {
         songs: 1,
-        instruments: ['Lead', 'Bass', 'Keys', 'Drum'],
+        instruments: ['Lead', 'Bass', 'Keys', 'Kick', 'Snare', 'Hat'],
         undo: 'Undo New song (Ctrl/Cmd+Z)',
       },
     );
@@ -355,24 +375,56 @@ suite(
       ['Keys', 'Keys'],
     );
     // The instrument's settings, as one undo step each.
-    await run(
-      `$('muInstrumentPropsToggle').click();const w=$('muWave');w.value='4';w.dispatchEvent(new Event('change'));`,
-    );
+    const wave = (bit) => `$('muWave').querySelector('input[value="${bit}"]')`;
+    await run(`$('muInstrumentPropsToggle').click();${wave(0x80)}.click();`);
     assert.deepEqual(
       await run(
         `return {wave:instruments[2].wave,undo:$('muUndo').title,pulse:$('muPulse').disabled};`,
       ),
-      { wave: 4, undo: 'Undo Change the waveform (Ctrl/Cmd+Z)', pulse: true },
+      { wave: 0xa0, undo: 'Undo Change the waveform (Ctrl/Cmd+Z)', pulse: true },
     );
     await key('Z', ['control']);
-    assert.equal(await run(`return instruments[2].wave;`), 2);
+    assert.equal(await run(`return instruments[2].wave;`), 0x20);
+    assert.equal(await run(`return ${wave(0x80)}.checked;`), false);
+    // Waveforms combine; with the pulse among them, the pulse width plays.
+    await run(`${wave(0x40)}.click();`);
+    assert.deepEqual(
+      await run(
+        `return {wave:instruments[2].wave,pulse:$('muPulse').disabled,row:$('muInstrumentList').children[2].textContent.includes('Saw + pulse')};`,
+      ),
+      { wave: 0x60, pulse: false, row: true },
+    );
+    await key('Z', ['control']);
+    // Ring modulation and start frames, one undo step each.
+    await run(`$('muMod').querySelector('input[value="ring"]').click();$('muFrameAdd').click();`);
+    assert.deepEqual(await run(`return {ring:instruments[2].ring,frames:instruments[2].frames};`), {
+      ring: true,
+      frames: [{ wave: 0x80, pitch: 0 }],
+    });
+    await run(
+      `const p=$('muFrames').querySelector('input[type=number]');p.value='12';p.dispatchEvent(new Event('change'));`,
+    );
+    assert.equal(await run(`return $('muFrames').querySelector('output').textContent;`), '+12');
+    await run(`$('muFrames').querySelector('input[type=checkbox]').click();`);
+    assert.deepEqual(await run(`return instruments[2].frames;`), [
+      { wave: 0x80, pitch: 60, fixed: true },
+    ]);
+    for (let n = 0; n < 4; n++) await key('Z', ['control']);
+    assert.equal(
+      await run(`return 'ring' in instruments[2] || 'frames' in instruments[2];`),
+      false,
+    );
+    // The song's filter: the cutoff sets it, starting from the default.
+    await run(`const c=$('muCutoff');c.value='900';c.dispatchEvent(new Event('change'));`);
+    assert.deepEqual(await run(`return songs[0].filter;`), { cutoff: 900, resonance: 0, mode: 1 });
+    await key('Z', ['control']);
     // Deleting an instrument hands its notes to the next one.
     await run(`$('muInstrumentList').children[2].click();$('muInstrumentDelete').click();`);
     assert.deepEqual(
       await run(
         `return {names:instruments.map(i=>i.name),notes:songs[0].voices[0].notes.map(n=>instruments.find(i=>i.id===n.instrumentId)?.name)};`,
       ),
-      { names: ['Lead', 'Bass', 'Drum'], notes: ['Drum', 'Drum'] },
+      { names: ['Lead', 'Bass', 'Kick', 'Snare', 'Hat'], notes: ['Kick', 'Kick'] },
     );
     await key('Z', ['control']);
 
@@ -439,7 +491,7 @@ suite(
     // Docked panels sit beside the roll at both window widths.
     for (const width of [1440, 1024]) {
       await resize(width, 900, 200);
-      // Eight tabs, the config picker and the file actions fit one row.
+      // Ten tabs, the config picker and the file actions fit one row.
       assert.deepEqual(
         await run(
           `const n=$('workflowNav');return {fits:n.scrollWidth<=n.clientWidth,height:n.getBoundingClientRect().height};`,
@@ -466,11 +518,15 @@ suite(
     // The project keeps it all, and it validates.
     const project = await expectValidProject();
     const { encodeProject, decodeProject } = await assets();
-    assert.deepEqual(decodeProject(encodeProject(project)), project);
+    // The session file leaves out empty optional lists; opening it puts them back.
+    const saved = structuredClone(project);
+    for (const key of ['stamps', 'data', 'guides', 'drawings', 'referenceImages'])
+      if (!saved[key]?.length) delete saved[key];
+    assert.deepEqual(decodeProject(encodeProject(project)), saved);
     await run(`restoreStudioProject(${JSON.stringify(project)},'Audio.cstudio');`);
     assert.deepEqual(
       await run(`return {sounds:sounds.length,songs:songs.length,instruments:instruments.length};`),
-      { sounds: 1, songs: 1, instruments: 4 },
+      { sounds: 1, songs: 1, instruments: 6 },
     );
   },
 );

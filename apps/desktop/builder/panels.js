@@ -16,6 +16,7 @@ import {
   names,
   slots,
 } from './model.js';
+import { importData } from './data.js';
 import { renderProps } from './props.js';
 import { setStatus } from '../status.js';
 
@@ -76,6 +77,11 @@ export function renderLists() {
   }
   if (!bu.catalog.length)
     list.append(el('p', 'Create assets in the other editors to include them here.'));
+  // Data comes from files: levels, tables and the like, loaded as they are.
+  const add = el('button', 'Import data…');
+  add.title = 'Add a file whose bytes the game loads as they are';
+  add.onclick = importData;
+  list.append(add);
 }
 /** Draws the memory map: MIA RAM's hardware and free slots, then the CPU banks. */
 export function renderMap() {

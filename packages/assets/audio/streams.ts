@@ -1,16 +1,7 @@
 // What the editors play: a song's samples back to steps, and streams that
 // render a sound, an auditioned note or a song through the engine.
-import { compileSong, noteFrequency, soundWrites, stepSample } from '@clementina/assets/audio';
-import {
-  CONTROL_GATE,
-  CONTROL_RESET_PHASE,
-  FRAME_SAMPLES,
-  Instrument,
-  REG,
-  SAMPLE_RATE,
-  Song,
-  Sound,
-} from './model.js';
+import { compileSong, soundWrites, stepSample } from '@clementina/assets/audio';
+import { FRAME_SAMPLES, Instrument, SAMPLE_RATE, Song, Sound } from './model.js';
 import { MiaEngine } from './engine.js';
 
 /** The fractional step a sample falls on. */
@@ -81,32 +72,35 @@ export function soundStream(sound: Sound): AudioStream {
   );
   return new WriteStream(writes, sound.frames.length * FRAME_SAMPLES);
 }
-/** One note on an instrument, held for `hold` samples and then released. */
+/**
+ * One note on an instrument, held for `hold` samples and then released: a
+ * one-note song on voice 0, so its start frames, sync, ring and filter (the
+ * song's `filter`) play as they would in a song.
+ */
 export function noteStream(
   instrument: Omit<Instrument, 'id' | 'name'>,
   pitch: number,
   hold = SAMPLE_RATE / 3,
   pan = 0,
+  filter?: Song['filter'],
 ): AudioStream {
-  const f = noteFrequency(pitch);
-  const regs: Array<[number, number]> = [
-    [REG.FREQ_L, f & 255],
-    [REG.FREQ_H, f >> 8],
-    [REG.PULSE_WIDTH, instrument.pulse],
-    [REG.ATTACK_DECAY, (instrument.attack << 4) | instrument.decay],
-    [REG.SUSTAIN_RELEASE, (instrument.sustain << 4) | instrument.release],
-    [REG.WAVEFORM, instrument.wave],
-    [REG.PAN, pan & 255],
-    [REG.VOLUME, instrument.volume],
-    [REG.CONTROL, CONTROL_GATE | CONTROL_RESET_PHASE],
-  ];
-  return new WriteStream(
-    [
-      ...regs.map(([field, value]) => ({ at: 0, voice: 0, field, value })),
-      { at: hold, voice: 0, field: REG.CONTROL, value: 0 },
+  const song: Song = {
+    id: '',
+    name: '',
+    // One step lasts `hold` samples.
+    bpm: (SAMPLE_RATE * 60) / hold,
+    stepsPerBeat: 1,
+    beatsPerBar: 1,
+    length: 1,
+    ...(filter ? { filter } : {}),
+    voices: [
+      { pan, notes: [{ step: 0, length: 1, pitch, instrumentId: '' }] },
+      { pan: 0, notes: [] },
+      { pan: 0, notes: [] },
+      { pan: 0, notes: [] },
     ],
-    hold,
-  );
+  };
+  return songStream(song, [{ ...instrument, id: '', name: '' }]);
 }
 
 /** A song on the sequencer: its compiled tracks loaded and started together, as BAND 1 would. */

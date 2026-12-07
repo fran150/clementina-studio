@@ -46,20 +46,33 @@ for (const t of studio.tilesets) {
   }
   const mixed = Object.entries(result.placements).flatMap(([id, frames]) =>
     frames.flatMap((cells, f) =>
-      cells.filter((c) => c.mixed).map((c) => `${state.drawings.find((d) => d.id === id)?.name} frame ${f + 1} at ${c.x},${c.y}`),
+      cells
+        .filter((c) => c.mixed)
+        .map(
+          (c) => `${state.drawings.find((d) => d.id === id)?.name} frame ${f + 1} at ${c.x},${c.y}`,
+        ),
     ),
   );
-  console.log(`${t.name}: ${result.used - 1} of 255 tiles from ${names.length} drawings (${names.join(', ')})`);
-  for (const m of mixed) console.warn(`  warning: the cell in ${m} uses two palette banks; one tile shows only one`);
+  console.log(
+    `${t.name}: ${result.used - 1} of 255 tiles from ${names.length} drawings (${names.join(', ')})`,
+  );
+  for (const m of mixed)
+    console.warn(`  warning: the cell in ${m} uses two palette banks; one tile shows only one`);
 }
 if (failed) process.exit(1);
 if (check) {
-  const before = new Map(project.tilesets.map((t) => [t.id, JSON.stringify([t.chr, t.tilePaletteBanks])]));
+  const before = new Map(
+    project.tilesets.map((t) => [t.id, JSON.stringify([t.chr, t.tilePaletteBanks])]),
+  );
   const stale = studio.tilesets.filter(
-    (t) => state.packResults.has(t.id) && before.get(t.id) !== JSON.stringify([t.chr, t.tilePaletteBanks]),
+    (t) =>
+      state.packResults.has(t.id) &&
+      before.get(t.id) !== JSON.stringify([t.chr, t.tilePaletteBanks]),
   );
   if (stale.length) {
-    console.error(`Out of date with the drawings: ${stale.map((t) => t.name).join(', ')}. Run without --check to pack.`);
+    console.error(
+      `Out of date with the drawings: ${stale.map((t) => t.name).join(', ')}. Run without --check to pack.`,
+    );
     process.exit(1);
   }
   console.log('The tile banks match the drawings.');

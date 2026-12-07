@@ -15,7 +15,13 @@ export function hear(pitch, instrumentId) {
   if (!i || !A() || (StudioAudio.playing() && !mu.audition)) return;
   // Set after play(): stopping the previous audition clears it.
   StudioAudio.play(
-    A().noteStream(i, pitch, A().SAMPLE_RATE / 4, song()?.voices[mu.voice].pan ?? 0),
+    A().noteStream(
+      i,
+      pitch,
+      A().SAMPLE_RATE / 4,
+      song()?.voices[mu.voice].pan ?? 0,
+      song()?.filter,
+    ),
     {
       onEnd: () => {
         mu.audition = null;

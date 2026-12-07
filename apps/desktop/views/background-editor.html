@@ -47,7 +47,10 @@
   <aside class="bgStampLibrary studioDock studioDockLeft">
     <h2>Stamps</h2>
     <div class="assetToolbar">
-      <button id="bgStampFromSelection" title="Select cells with the Select tool, then make them a stamp, with the collision boxes inside them">
+      <button
+        id="bgStampFromSelection"
+        title="Select cells with the Select tool, then make them a stamp, with the collision boxes inside them"
+      >
         New stamp from selection</button
       ><button id="bgStampDelete">Delete</button>
     </div>
@@ -71,14 +74,22 @@
     <h3>New collision boxes</h3>
     <label
       >Hit type
-      <input id="bgBoxType" list="bgHitTypes" placeholder="solid" aria-label="Hit type of new boxes"
+      <input
+        id="bgBoxType"
+        list="bgHitTypes"
+        placeholder="solid"
+        aria-label="Hit type of new boxes"
     /></label>
     <datalist id="bgHitTypes"></datalist>
     <div id="bgHitLegend"></div>
     <h3>New objects</h3>
     <label
       >Object type
-      <input id="bgObjectType" list="bgObjectTypes" placeholder="enemy" aria-label="Type of new objects"
+      <input
+        id="bgObjectType"
+        list="bgObjectTypes"
+        placeholder="enemy"
+        aria-label="Type of new objects"
     /></label>
     <datalist id="bgObjectTypes"></datalist>
     <h3>On this map</h3>
@@ -88,9 +99,14 @@
       <label>X <input id="bgItemX" type="number" min="0" aria-label="X in pixels" /></label>
       <label>Y <input id="bgItemY" type="number" min="0" aria-label="Y in pixels" /></label>
       <label>Width <input id="bgItemW" type="number" min="1" aria-label="Width in pixels" /></label>
-      <label>Height <input id="bgItemH" type="number" min="1" aria-label="Height in pixels" /></label>
+      <label
+        >Height <input id="bgItemH" type="number" min="1" aria-label="Height in pixels"
+      /></label>
       <label>Type <input id="bgItemType" aria-label="Type" /></label>
-      <label>Value <input id="bgItemValue" type="number" min="0" max="255" aria-label="Value the game reads" /></label>
+      <label
+        >Value
+        <input id="bgItemValue" type="number" min="0" max="255" aria-label="Value the game reads"
+      /></label>
       <label>Name <input id="bgItemName" aria-label="Region name" /></label>
     </div>
     <button id="bgLayerDelete">Delete</button>

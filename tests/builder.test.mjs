@@ -181,3 +181,33 @@ test('Builder sets and clears memoryTop for a project with a BASIC program, and 
   await writeBuilderProject(root, p, defaultAssets(), 'Test', undefined, { memoryTop: null });
   assert.equal(await top(), undefined);
 });
+
+test('A data asset is saved as assets/data/<name>.data.json, listed and built, and opens again', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'studio-data-'));
+  const p = emptyProject();
+  p.data = [
+    { id: 'data:level1', name: 'Level1', bytes: Buffer.from([7, 8, 9]).toString('base64') },
+  ];
+  const settings = {
+    ...defaultAssets(),
+    slots: [{ name: 'level', bank: 1, address: 0x8000, size: 0x400 }],
+  };
+  settings.include = [{ kind: 'data', id: 'data:level1', slot: 'level' }];
+  await writeBuilderProject(root, p, settings, 'Test');
+  const loaded = await loadProject(root);
+  assert.equal(loaded.ok, true, JSON.stringify(loaded.diagnostics));
+  assert.deepEqual(loaded.value.manifest.assets.data, ['assets/data/Level1.data.json']);
+  assert.equal(
+    JSON.parse(await readFile(join(root, 'assets/data/Level1.data.json'), 'utf8')).bytes,
+    'BwgJ',
+  );
+  const opened = await readPortableStudioProject(root);
+  assert.deepEqual(opened.project.data, p.data);
+  // A .cstudio session keeps it too; one with no data has no data list.
+  assert.deepEqual(decodeProject(encodeProject(p)).data, p.data);
+  assert.equal(JSON.parse(encodeProject(emptyProject())).data, undefined);
+  const plan = inspectBuilder(p, settings, 'Test');
+  assert.equal(plan.ok, true, JSON.stringify(plan.diagnostics));
+  assert.ok(plan.catalog.some((a) => a.kind === 'data' && a.name === 'Level1'));
+  assert.deepEqual([...plan.value.assets.find((a) => a.kind === 'data').bytes], [7, 8, 9]);
+});

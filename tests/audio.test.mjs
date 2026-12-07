@@ -37,12 +37,18 @@ const {
 // firmware on the desktop and compares every sample; rerun it and update
 // these when the firmware's audio changes.
 const FIRMWARE = {
-  voices: '7226dc8a',
-  song: '04ff7273',
-  once: '83c8caea',
-  sounds: 'ac80631d',
-  take: '07efb84c',
-  ties: '07534745',
+  voices: '0fcc90ab',
+  song: 'c918a14c',
+  once: '591aa141',
+  sounds: 'a8406bc9',
+  take: 'ce7cf914',
+  ties: '78a81cb1',
+  sid: '54941a18',
+  mod: '71dcfb66',
+  filter: '23a29575',
+  flood: 'd9e7f48d',
+  sidsong: 'd34c395f',
+  modsong: '6330d671',
 };
 
 test('the engine plays every scenario sample for sample as the firmware does', () => {
@@ -84,7 +90,7 @@ const instruments = [
   {
     id: 'a',
     name: 'A',
-    wave: 1,
+    wave: 0x40,
     pulse: 100,
     attack: 0,
     decay: 5,
@@ -95,7 +101,7 @@ const instruments = [
   {
     id: 'b',
     name: 'B',
-    wave: 3,
+    wave: 0x10,
     pulse: 128,
     attack: 1,
     decay: 2,
@@ -142,7 +148,7 @@ test('a song compiles to the sequencer bytecode', () => {
       OP.SET_PAN,
       0xf8,
       OP.SET_WAVE,
-      1,
+      0x40,
       OP.SET_ADSR,
       0x05,
       0x94,
@@ -283,9 +289,9 @@ test('a sound writes its whole record on the first frame, then only what changes
   const sound = {
     ...newSound('x', 'X'),
     frames: [
-      { freq: 7040, volume: 200, pulse: 128, wave: 1, gate: true },
-      { freq: 7040, volume: 200, pulse: 128, wave: 1, gate: true },
-      { freq: 8000, volume: 150, pulse: 128, wave: 4, gate: false },
+      { freq: 7040, volume: 200, pulse: 128, wave: 0x40, gate: true },
+      { freq: 7040, volume: 200, pulse: 128, wave: 0x40, gate: true },
+      { freq: 8000, volume: 150, pulse: 128, wave: 0x80, gate: false },
     ],
   };
   const writes = soundWrites(sound);
@@ -308,7 +314,7 @@ test('a sound writes its whole record on the first frame, then only what changes
   assert.deepEqual(writes[2], [
     [REG.FREQ_L, 0x40],
     [REG.FREQ_H, 0x1f],
-    [REG.WAVEFORM, 4],
+    [REG.WAVEFORM, 0x80],
     [REG.VOLUME, 150],
     [REG.CONTROL, 0],
   ]);
@@ -376,6 +382,40 @@ test('generated sounds are valid, and a seed makes the same sound again', () => 
   }
 });
 
+test('waveforms have names, and only those with a pulse play the pulse width', () => {
+  const { waveName, usesPulse, pulseDuty, isWaveform, WAVE_SAW, WAVE_SINE } = audio;
+  assert.equal(waveName(WAVE_SAW), 'Saw');
+  assert.equal(waveName(WAVE_SINE), 'Sine');
+  assert.equal(waveName(0x70), 'Triangle + saw + pulse');
+  assert.equal(waveName(0), 'Silent');
+  assert.deepEqual([0x08, 0x20, 0x40, 0x60, 0x80].map(usesPulse), [
+    false,
+    false,
+    true,
+    true,
+    false,
+  ]);
+  // The pulse is high from PULSE_WIDTH on.
+  assert.equal(pulseDuty(64), 0.75);
+  assert.deepEqual([0, 1, 4, 0x08, 0x10, 0x18, 0xf8, 0x100].map(isWaveform), [
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    false,
+  ]);
+  validateInstruments([{ ...defaultInstruments(() => 'i')[0], wave: 0x60 }]);
+  validateSounds([
+    {
+      ...newSound('s', 'Zap'),
+      frames: [{ freq: 4000, volume: 200, pulse: 90, wave: 0x40, gate: true }],
+    },
+  ]);
+});
+
 test('songs, sounds and instruments are validated and saved with the project', () => {
   const kit = defaultInstruments(
     (
@@ -383,6 +423,7 @@ test('songs, sounds and instruments are validated and saved with the project', (
         'i' + n++
     )(0),
   );
+  kit[3].wave = 0x80;
   validateInstruments(kit);
   const s = newSong('song', 'Theme');
   s.voices[0].notes.push(
@@ -409,7 +450,9 @@ test('songs, sounds and instruments are validated and saved with the project', (
   bad((p) => (p.songs[0].loopStart = 64), /loop/);
   bad((p) => (p.songs[0].stepsPerBeat = 5), /tempo/);
   bad((p) => (p.sounds[0].frames = []), /frames/);
-  bad((p) => (p.sounds[0].frames[0].wave = 5), /frame/);
+  bad((p) => (p.sounds[0].frames[0].wave = 4), /frame/);
+  bad((p) => (p.sounds[0].frames[0].wave = 0x21), /frame/);
+  bad((p) => (p.instruments[0].wave = 0x100), /instrument/);
   bad((p) => (p.instruments[1].name = 'lead'), /unique/);
   bad((p) => (p.instruments[0].sustain = 16), /instrument/);
   assert.throws(() => validateSongs([s], []), /instrument/);

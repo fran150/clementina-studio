@@ -14,7 +14,8 @@ suite(
   async ({ run }) => {
     for (const view of [
       'palettes',
-      'tiles',
+      'drawings',
+      'banks',
       'overlays',
       'backgrounds',
       'shapes',

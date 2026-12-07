@@ -38,4 +38,9 @@ const history = ProjectHistory.editor({
 });
 export const checkpoint = history.checkpoint;
 /** An undoable edit; one that would change an animation made from a drawing is taken back. */
-export const edit = (...args) => guardDrawn(() => history.edit(...args), () => animations, 'animation');
+export const edit = (/** @type {[string | (() => void), ...any[]]} */ ...args) =>
+  guardDrawn(
+    () => history.edit(...args),
+    () => animations,
+    'animation',
+  );

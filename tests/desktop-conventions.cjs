@@ -26,7 +26,8 @@ suite(
    return {font:p.fontSize+' '+p.color,stage:s.backgroundColor+' '+s.backgroundImage,centered:s.alignItems+' '+s.justifyContent,fills:Math.abs(r.width-m.width)<1&&Math.abs(r.height-m.height)<1,docks:[...document.querySelectorAll('.studioAssetDock')].filter(d=>d.offsetParent).length};`;
     const looks = [];
     for (const view of [
-      'tiles',
+      'drawings',
+      'banks',
       'shapes',
       'animations',
       'backgrounds',
@@ -63,7 +64,8 @@ suite(
       ),
       [
         'palettes',
-        'tiles',
+        'drawings',
+        'banks',
         'shapes',
         'animations',
         'backgrounds',

@@ -4,10 +4,21 @@
 import {
   AUDIO_SAMPLE_RATE,
   AUDIO_VOICE_COUNT,
+  DEFAULT_SONG_FILTER,
+  FILTER_CUTOFF_MAX,
+  FILTER_MODE_BAND_PASS,
+  FILTER_MODE_HIGH_PASS,
+  FILTER_MODE_LOW_PASS,
+  FILTER_REG,
+  INSTRUMENT_FRAME_SAMPLES,
+  MAX_INSTRUMENT_FRAMES,
+  SEQ_MOD_FILTER,
   SEQ_OP,
   VOICE_REG,
   VOICE_CONTROL_GATE,
   VOICE_CONTROL_RESET_PHASE,
+  VOICE_CONTROL_RING,
+  VOICE_CONTROL_SYNC,
   compileSong,
   noteFrequency,
   soundWrites,
@@ -32,12 +43,39 @@ export const SAMPLE_RATE = AUDIO_SAMPLE_RATE,
 /** C0 to B7: the ROM's `NOTE` range, and all of it fits the 12.4 frequency register. */
 export const NOTE_COUNT = 96,
   MAX_FREQ = 0xffff;
-export const WAVE_SINE = 0,
-  WAVE_PULSE = 1,
-  WAVE_SAW = 2,
-  WAVE_TRIANGLE = 3,
-  WAVE_NOISE = 4;
-export const WAVES = ['Sine', 'Pulse', 'Saw', 'Triangle', 'Noise'] as const;
+/**
+ * WAVEFORM bits. Several set together sound the AND of their outputs, as the
+ * SID's combined waveforms do, and 0 is silent. Bits 4-7 are the SID's, in its
+ * control register's places: the pulse is high from PULSE_WIDTH to the end of
+ * the cycle, and the noise takes 16 values a cycle.
+ */
+export const WAVE_SINE = 0x08,
+  WAVE_TRIANGLE = 0x10,
+  WAVE_SAW = 0x20,
+  WAVE_PULSE = 0x40,
+  WAVE_NOISE = 0x80;
+export const WAVES = [
+  [WAVE_SINE, 'Sine'],
+  [WAVE_TRIANGLE, 'Triangle'],
+  [WAVE_SAW, 'Saw'],
+  [WAVE_PULSE, 'Pulse'],
+  [WAVE_NOISE, 'Noise'],
+] as const;
+/** A waveform's name: 'Saw', 'Saw + pulse' for several, or 'Silent'. */
+export function waveName(wave: number): string {
+  const names = WAVES.filter(([bit]) => wave & bit).map(([, name], i) =>
+    i ? name.toLowerCase() : name,
+  );
+  return names.length ? names.join(' + ') : 'Silent';
+}
+/** Whether a waveform plays PULSE_WIDTH. */
+export function usesPulse(wave: number): boolean {
+  return (wave & WAVE_PULSE) !== 0;
+}
+/** The share of each cycle the pulse is high, 0 to 1: from PULSE_WIDTH on. */
+export function pulseDuty(pulse: number): number {
+  return (256 - pulse) / 256;
+}
 /** Envelope rate nibbles, in milliseconds (docs/audio.md, the tables in audio.c). */
 export const ATTACK_MS = [2, 8, 16, 24, 38, 56, 68, 80, 100, 250, 500, 800, 1000, 3000, 5000, 8000];
 export const DECAY_RELEASE_MS = [
@@ -52,12 +90,23 @@ export const MAX_SOUND_FRAMES = 600,
 export const STEPS_PER_BEAT = [1, 2, 3, 4, 6, 8];
 export const MAX_AUDIO_ASSETS = 255;
 
-/** Sequencer opcodes (audio.h MIA_SEQ_OP_*). */
+/** Sequencer opcodes (audio.h MIA_SEQ_OP_*), and SET_MOD's filter-routing flag. */
 export const OP = SEQ_OP;
+export { SEQ_MOD_FILTER };
+/** An instrument's start frames: at most 8, 1/60 s each; and a song's filter when it gives none. */
+export { DEFAULT_SONG_FILTER, INSTRUMENT_FRAME_SAMPLES, MAX_INSTRUMENT_FRAMES };
 /** Offsets in a voice's 16-byte register record. */
 export const REG = VOICE_REG;
 export const CONTROL_GATE = VOICE_CONTROL_GATE,
-  CONTROL_RESET_PHASE = VOICE_CONTROL_RESET_PHASE;
+  CONTROL_RESET_PHASE = VOICE_CONTROL_RESET_PHASE,
+  CONTROL_SYNC = VOICE_CONTROL_SYNC,
+  CONTROL_RING = VOICE_CONTROL_RING;
+/** Offsets in the filter block ($12050), and its MODE bits and highest cutoff in Hz. */
+export const FILTER = FILTER_REG;
+export const FILTER_LOW_PASS = FILTER_MODE_LOW_PASS,
+  FILTER_BAND_PASS = FILTER_MODE_BAND_PASS,
+  FILTER_HIGH_PASS = FILTER_MODE_HIGH_PASS,
+  MAX_CUTOFF = FILTER_CUTOFF_MAX;
 
 /**
  * An instrument is what the sequencer's SET_* opcodes can put on a voice
@@ -74,6 +123,18 @@ export interface Instrument {
   sustain: number;
   release: number;
   volume: number;
+  /** Hard sync and ring modulation from the previous voice, and the song's filter. */
+  sync?: boolean;
+  ring?: boolean;
+  filter?: boolean;
+  /** Played at the start of each note, 1/60 s each, before the instrument's own waveform. */
+  frames?: InstrumentFrame[];
+}
+/** A start frame: a waveform and a pitch, in semitones from the note or, `fixed`, a note of its own. */
+export interface InstrumentFrame {
+  wave: number;
+  pitch: number;
+  fixed?: boolean;
 }
 /** One note on one voice: a semitone (0 = C0) held from `step` for `length` steps. */
 export interface SongNote {
@@ -101,6 +162,8 @@ export interface Song {
   beatsPerBar: number;
   length: number;
   loopStart?: number;
+  /** The filter its filtered instruments go through: cutoff in Hz, resonance 0-255, MODE bits. */
+  filter?: { cutoff: number; resonance: number; mode: number };
   voices: SongVoice[];
 }
 /** One 60 Hz frame of a sound effect: what the driver writes to its voice that frame. */
@@ -141,6 +204,7 @@ export function hzToFrequency(hz: number): number {
 
 // Validation shares the SDK's browser-safe audio contract with the project validator.
 export {
+  isAudioWaveform as isWaveform,
   validateStudioInstruments as validateInstruments,
   validateStudioSongs as validateSongs,
   validateStudioSounds as validateSounds,
@@ -182,16 +246,49 @@ export function defaultInstruments(id: () => string): Instrument[] {
       release: 6,
       volume: 170,
     },
+    // The drums start with frames, as C64 drums do. A kick: a click of
+    // noise, then a triangle falling to the note (C2, 24, thumps). A snare: a
+    // triangle knock two octaves down, then noise at the note (C6, 72, is
+    // bright). A hat is noise alone, high and short.
     {
       id: id(),
-      name: 'Drum',
+      name: 'Kick',
+      wave: WAVE_TRIANGLE,
+      pulse: 128,
+      attack: 0,
+      decay: 5,
+      sustain: 0,
+      release: 3,
+      volume: 255,
+      frames: [
+        { wave: WAVE_NOISE, pitch: 72, fixed: true },
+        { wave: WAVE_TRIANGLE, pitch: 12 },
+        { wave: WAVE_TRIANGLE, pitch: 7 },
+        { wave: WAVE_TRIANGLE, pitch: 3 },
+      ],
+    },
+    {
+      id: id(),
+      name: 'Snare',
       wave: WAVE_NOISE,
       pulse: 128,
       attack: 0,
-      decay: 2,
+      decay: 4,
       sustain: 0,
       release: 3,
-      volume: 230,
+      volume: 220,
+      frames: [{ wave: WAVE_TRIANGLE, pitch: -24 }],
+    },
+    {
+      id: id(),
+      name: 'Hat',
+      wave: WAVE_NOISE,
+      pulse: 128,
+      attack: 0,
+      decay: 1,
+      sustain: 0,
+      release: 1,
+      volume: 140,
     },
   ];
 }

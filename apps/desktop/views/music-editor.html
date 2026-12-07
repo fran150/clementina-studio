@@ -77,6 +77,35 @@
         step="any"
         aria-label="Bar the loop returns to" /><output id="muLoopOut"></output
     ></label>
+    <h3>Filter</h3>
+    <label class="audioField"
+      ><span>Cutoff</span
+      ><input
+        id="muCutoff"
+        type="number"
+        min="0"
+        max="20000"
+        aria-label="Filter cutoff in Hz"
+      /><output>Hz</output></label
+    >
+    <label class="audioField"
+      ><span>Resonance</span
+      ><input
+        id="muResonance"
+        type="range"
+        min="0"
+        max="255"
+        aria-label="Filter resonance, 0 to 255" /><output id="muResonanceOut"></output
+    ></label>
+    <div class="audioField">
+      <span>Mode</span
+      ><span id="muFilterMode" class="audioWaves" role="group" aria-label="Filter mode"
+        ><label><input type="checkbox" value="1" />Low</label
+        ><label><input type="checkbox" value="2" />Band</label
+        ><label><input type="checkbox" value="4" />High</label></span
+      >
+    </div>
+    <div id="muFilterUse" class="audioReadout"></div>
     <h3>Voices</h3>
     <div id="muPans"></div>
     <h3>Sequencer</h3>
@@ -89,10 +118,10 @@
   <aside class="muInstrumentProps studioDock studioDockRight audioDock">
     <h2>Instrument</h2>
     <div id="muInstrumentName" class="audioReadout"></div>
-    <label class="audioField"
-      ><span>Wave</span
-      ><select id="muWave" aria-label="Waveform"></select
-    ></label>
+    <div class="audioField">
+      <span>Wave</span
+      ><span id="muWave" class="audioWaves" role="group" aria-label="Waveforms"></span>
+    </div>
     <label class="audioField"
       ><span>Pulse</span
       ><input
@@ -108,6 +137,21 @@
         id="muVolumeOut"
       ></output
     ></label>
+    <div class="audioField">
+      <span>Voice</span
+      ><span id="muMod" class="audioWaves" role="group" aria-label="Sync, ring and filter"
+        ><label title="Hard sync from the previous voice (voice 3 for voice 0)"
+          ><input type="checkbox" value="sync" />Sync</label
+        ><label title="Ring modulation from the previous voice; it changes the triangle"
+          ><input type="checkbox" value="ring" />Ring</label
+        ><label title="Through the song's filter"
+          ><input type="checkbox" value="filter" />Filter</label
+        ></span
+      >
+    </div>
+    <h3>Start frames</h3>
+    <div id="muFrames"></div>
+    <div class="muFrameActions"><button id="muFrameAdd" type="button">Add a frame</button></div>
     <h3>Envelope</h3>
     <label class="audioField" title="How fast the note rises to full"
       ><span>Attack</span

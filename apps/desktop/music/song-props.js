@@ -15,6 +15,11 @@ function setting(label, fn) {
   edit(label, () => fn(s));
 }
 
+/** The song's filter, or the one it gets when it has none of its own. */
+function songFilter(s) {
+  return s.filter ?? { ...A().DEFAULT_SONG_FILTER };
+}
+
 /** Fills the step size choices and wires the song's settings. */
 export function songProps() {
   $('muStepsPerBeat').replaceChildren(
@@ -106,6 +111,39 @@ export function songProps() {
       if ($('muLoop').value === 'loop') s.loopStart = 0;
       else delete s.loopStart;
     });
+  $('muCutoff').onchange = () => {
+    const n = Number($('muCutoff').value);
+    if (!Number.isInteger(n) || n < 0 || n > A().MAX_CUTOFF) {
+      setStatus(`The cutoff is 0 to ${A().MAX_CUTOFF} Hz.`);
+      mu.render();
+      return;
+    }
+    setting('Change the filter cutoff', (s) => (s.filter = { ...songFilter(s), cutoff: n }));
+    replay();
+  };
+  StudioAudio.bindRange($('muResonance'), (value, first) => {
+    const s = song();
+    if (!s) return;
+    if (first) checkpoint('Change the filter resonance');
+    s.filter = { ...songFilter(s), resonance: value };
+    markDirty();
+    renderSongProps();
+    replay();
+  });
+  for (const box of $('muFilterMode').querySelectorAll('input'))
+    box.onchange = () => {
+      const s = song(),
+        bit = Number(box.value),
+        mode = box.checked ? songFilter(s).mode | bit : songFilter(s).mode & ~bit;
+      // The filter passes nothing without a mode.
+      if (!mode) {
+        setStatus('The filter needs at least one mode.');
+        mu.render();
+        return;
+      }
+      setting('Change the filter mode', (x) => (x.filter = { ...songFilter(x), mode }));
+      replay();
+    };
   $('muLoopFrom').onchange = () => {
     const s = song(),
       n = Math.round((Number($('muLoopFrom').value) - 1) * stepsPerBar(s));
@@ -139,6 +177,17 @@ export function renderSongProps() {
     field('muLoopFrom', Math.round((s.loopStart / stepsPerBar(s) + 1) * 100) / 100);
     $('muLoopOut').textContent = `step ${s.loopStart}`;
   }
+  const filter = songFilter(s);
+  field('muCutoff', filter.cutoff);
+  if (document.activeElement !== $('muResonance')) $('muResonance').value = filter.resonance;
+  $('muResonanceOut').textContent = filter.resonance;
+  for (const box of $('muFilterMode').querySelectorAll('input'))
+    box.checked = (filter.mode & Number(box.value)) !== 0;
+  const playing = new Set(s.voices.flatMap((v) => v.notes.map((n) => n.instrumentId)));
+  const through = instruments.filter((i) => i.filter && playing.has(i.id)).map((i) => i.name);
+  $('muFilterUse').textContent = through.length
+    ? `Through it: ${through.join(', ')}`
+    : 'No instrument in this song goes through it.';
   // One pan per voice: a SET_PAN at the start of its track.
   const pans = $('muPans');
   if (pans.children.length !== 4) {

@@ -44,6 +44,7 @@ export const names = {
   sprites: 'Sprite files',
   song: 'Songs',
   sound: 'Sounds',
+  data: 'Data',
 };
 /** The runtime module and routines each kind of asset is used with. */
 export const references = {
@@ -62,6 +63,8 @@ export const references = {
   },
   song: { module: 'song.s', calls: 'PlaySong · StopSong · SongPosition' },
   sound: { module: 'sound.s', calls: 'PlaySound · TickSound · StopSound' },
+  // Data is only loaded: its bytes are the game's to read.
+  data: { module: 'load.s', calls: "The bytes are the game's to read where they load." },
 };
 /** An asset's key, and its entry in the build settings if it is included. */
 export const key = (a) => a.kind + ':' + a.id,

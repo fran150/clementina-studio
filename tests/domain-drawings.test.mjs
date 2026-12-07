@@ -103,6 +103,24 @@ test('stored drawings round-trip and validate', () => {
   assert.throws(() => validateDrawings([{ ...stored, width: 15 }]), /does not match its size/);
 });
 
+test('frames in blocks are saved with their first tile, which needs a bank and 1-255', () => {
+  const d = { ...newDrawing('a', 'Store', 24, 24), tileset: 'tileset:t', tileBlock: 10 };
+  const stored = storedDrawing(d);
+  assert.equal(stored.tileBlock, 10);
+  validateDrawings([stored]);
+  assert.deepEqual(loadedDrawing(stored), d);
+  assert.throws(() => validateDrawings([{ ...stored, tileBlock: 0 }]), /first tile/);
+  assert.throws(() => validateDrawings([{ ...stored, tileBlock: 256 }]), /first tile/);
+  const unpacked = { ...stored };
+  delete unpacked.tileset;
+  assert.throws(() => validateDrawings([unpacked]), /first tile/);
+  // In a block every cell is its own tile, so the report shares none.
+  const pair = newDrawing('b', 'Pair', 16, 8);
+  for (const x of [0, 8]) setPixel(pair, pair.frames[0], x, 0, pixelValue(0, 1));
+  assert.equal(tileReport(pair).tiles.length, 1);
+  assert.equal(tileReport({ ...pair, tileBlock: 1 }).tiles.length, 2);
+});
+
 test('blocks copy, clear, place over transparency and flip', async () => {
   const { clearRect, clipRect, copyBlock, flipBlock, placeBlock } =
     await import('../apps/desktop/domain/drawings.js');

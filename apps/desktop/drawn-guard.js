@@ -14,7 +14,10 @@ export function guardDrawn(run, list, kind) {
   const depth = ProjectHistory.depth();
   run();
   if (made() === before || ProjectHistory.depth() === depth) return;
-  const changed = list().filter(isDrawn).find((a) => !before.includes(JSON.stringify(a))) ?? list().find(isDrawn);
+  const changed =
+    list()
+      .filter(isDrawn)
+      .find((a) => !before.includes(JSON.stringify(a))) ?? list().find(isDrawn);
   ProjectHistory.undo();
   const d = drawnFrom(changed, drawings);
   setStatus(

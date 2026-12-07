@@ -11,7 +11,13 @@ import {
   readSequence,
   withDrawn,
 } from '../apps/desktop/domain/drawn-sprites.js';
-import { newDrawing, pixelValue, setPixel, storedDrawing, loadedDrawing } from '../apps/desktop/domain/drawings.js';
+import {
+  newDrawing,
+  pixelValue,
+  setPixel,
+  storedDrawing,
+  loadedDrawing,
+} from '../apps/desktop/domain/drawings.js';
 import { packDrawings } from '../apps/desktop/domain/tilepack.js';
 import { newTileset } from '../apps/desktop/domain/tilesets.js';
 
@@ -49,12 +55,17 @@ test('a sprite drawing makes a shape per frame around its origin, with its boxes
   const packed = packDrawings(newTileset('tileset:sprites', 'Sprites'), [d]);
   const made = drawnAssets([d], (x) => packed.placements[x.id]);
   assert.deepEqual(made.problems, {});
-  assert.deepEqual(made.shapes.map((s) => s.name), ['icicle_1', 'icicle_2']);
+  assert.deepEqual(
+    made.shapes.map((s) => s.name),
+    ['icicle_1', 'icicle_2'],
+  );
   const [drop, spikeShape] = made.shapes;
   assert.equal(drop.tilesetId, 'tileset:sprites');
   assert.deepEqual([drop.originX, drop.originY], [4, 0]);
   // The drop's one tile sits with its top-left at (-4, 0) from the origin, in bank 9.
-  assert.deepEqual(drop.sprites, [{ tile: 1, x: -4, y: 0, paletteBank: 9, flipX: false, flipY: false }]);
+  assert.deepEqual(drop.sprites, [
+    { tile: 1, x: -4, y: 0, paletteBank: 9, flipX: false, flipY: false },
+  ]);
   assert.equal(drop.hitboxes, undefined, 'the box is on frame 2 only');
   assert.deepEqual(spikeShape.hitboxes, [{ x: -2, y: 0, width: 4, height: 12, type: 'enemy' }]);
   assert.equal(spikeShape.sprites.length, 2);
@@ -89,7 +100,10 @@ test('made names never clash with hand-made ones, and problems say why', () => {
   });
   assert.match(made.problems.ice1.join(' '), /shape named icicle_2 already exists/);
   assert.match(made.problems.ice1.join(' '), /animation named icicle_shake already exists/);
-  assert.deepEqual(made.animations.map((a) => a.name), ['icicle_form']);
+  assert.deepEqual(
+    made.animations.map((a) => a.name),
+    ['icicle_form'],
+  );
   const noBank = spike();
   delete noBank.tileset;
   assert.match(drawnAssets([noBank], () => undefined).problems.ice1[0], /tile bank/);
@@ -108,13 +122,20 @@ test('the sprite setup is saved with the drawing', () => {
   assert.deepEqual(back.sprite, d.sprite);
 });
 
-test('made ids fit the SDK\'s 64 characters, even for long drawing ids and names', () => {
+test("made ids fit the SDK's 64 characters, even for long drawing ids and names", () => {
   const d = spike();
   d.id = '4425d0de-ce12-4611-9b10-1eb0892cff7b';
-  d.sprite.animations = [{ name: 'icicle_shake_really_long_name', frames: '2', ticks: 4 }, { name: 'icicle_form', frames: '1', ticks: 4 }];
+  d.sprite.animations = [
+    { name: 'icicle_shake_really_long_name', frames: '2', ticks: 4 },
+    { name: 'icicle_form', frames: '1', ticks: 4 },
+  ];
   const packed = packDrawings(newTileset('tileset:sprites', 'Sprites'), [d]);
   const made = drawnAssets([d], (x) => packed.placements[x.id]);
-  for (const a of [...made.shapes, ...made.animations]) assert.match(a.id, /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/, a.id);
-  assert.equal(made.animations[1].id, 'animation:drawn-4425d0de-ce12-4611-9b10-1eb0892cff7b-icicle_form');
+  for (const a of [...made.shapes, ...made.animations])
+    assert.match(a.id, /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/, a.id);
+  assert.equal(
+    made.animations[1].id,
+    'animation:drawn-4425d0de-ce12-4611-9b10-1eb0892cff7b-icicle_form',
+  );
   assert.equal(drawnFrom(made.animations[0], [d]), d);
 });

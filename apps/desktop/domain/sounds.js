@@ -1,6 +1,6 @@
 // Sound effects: a list of frames, one per 60 Hz tick, each setting a voice's
 // registers: freq (the frequency register, 16ths of a hertz, 0 for silence),
-// volume and pulse (0-255), wave (0-4) and gate. A frame range is
+// volume and pulse (0-255), wave (0-4, or SID-style bits $10-$80) and gate. A frame range is
 // {from, to}, `to` excluded. Pitch math goes through the MIA audio module
 // (window.MiaAudio in the page), passed in as `audio`, so these functions use
 // the same note and register conversions as the engine. Nothing here touches
@@ -18,12 +18,24 @@ export const ZERO = Object.freeze({ freq: 0, volume: 0, pulse: 0, wave: 0, gate:
  */
 export function interpolate(audio, key, a, b, t, snap) {
   if (key === 'gate') return a;
+  // SID-style waveform bits don't blend: the value jumps halfway.
+  if (key === 'wave' && (a >= 0x10 || b >= 0x10)) return t < 0.5 ? a : b;
   if (key === 'freq') {
     if (!a || !b) return t < 0.5 ? a : b;
     const s = audio.frequencyNote(a) + (audio.frequencyNote(b) - audio.frequencyNote(a)) * t;
     return audio.noteFrequency(snap ? Math.round(s) : s);
   }
   return Math.round(a + (b - a) * t);
+}
+
+/**
+ * The waveform a frame gets when the wave lane's row `row` (a WAVEFORM bit)
+ * is painted over its `wave`: the bit joins the ones already there,
+ * combining them. Erasing a row takes its bit out, leaving 0 (silent) when it
+ * was the last one.
+ */
+export function paintWave(wave, row, erase) {
+  return erase ? wave & ~row : wave | row;
 }
 
 /** Shifts every sounding frame in the range by `semitones`, in place. */

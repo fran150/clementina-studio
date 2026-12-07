@@ -71,14 +71,29 @@ Pixel art rules: keep the character's palette, proportions, outline and silhouet
 
 const KIND = {
   type: 'string',
-  enum: ['palette', 'paletteConfig', 'tileset', 'drawing', 'shape', 'animation', 'background', 'overlay', 'stamp', 'instrument', 'sound', 'song', 'builder'],
+  enum: [
+    'palette',
+    'paletteConfig',
+    'tileset',
+    'drawing',
+    'shape',
+    'animation',
+    'background',
+    'overlay',
+    'stamp',
+    'instrument',
+    'sound',
+    'song',
+    'builder',
+  ],
   description:
     "The kind of asset. tileset is a tile bank (its tiles come from drawings); builder is the Builder's settings (no name).",
 };
 const NAME = { type: 'string', description: "The asset's name or id." };
 const REGION = {
   type: 'object',
-  description: 'Cells to read, from the top left: x, y, width, height in cells. All of them by default.',
+  description:
+    'Cells to read, from the top left: x, y, width, height in cells. All of them by default.',
   properties: {
     x: { type: 'integer', minimum: 0 },
     y: { type: 'integer', minimum: 0 },
@@ -107,7 +122,8 @@ const RECT = {
 const ASSET_TOOLS: AssistTool[] = [
   {
     name: 'list_assets',
-    description: 'Every asset in the project, by kind: names and ids, with sizes for maps and frame counts for animations.',
+    description:
+      'Every asset in the project, by kind: names and ids, with sizes for maps and frame counts for animations.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
@@ -120,7 +136,10 @@ const ASSET_TOOLS: AssistTool[] = [
         kind: KIND,
         name: NAME,
         region: REGION,
-        picture: { type: 'boolean', description: 'For maps: include Studio\'s rendering (default true).' },
+        picture: {
+          type: 'boolean',
+          description: "For maps: include Studio's rendering (default true).",
+        },
       },
       required: ['kind'],
     },
@@ -147,13 +166,16 @@ const ASSET_TOOLS: AssistTool[] = [
   {
     name: 'update_asset',
     description:
-      "Changes fields of an asset: name (renames; game code uses many names), and any field read_asset shows, each replaced whole (send the whole frames or hitboxes list). Maps also take width and height (resizing keeps the top-left) and rows (painted from the top-left; use paint_cells for part of a map). A field set to null is removed. A drawing changes only its name, bank (tileset: ask the user first) and tile lines; a tile bank only its name. One undo step.",
+      'Changes fields of an asset: name (renames; game code uses many names), and any field read_asset shows, each replaced whole (send the whole frames or hitboxes list). Maps also take width and height (resizing keeps the top-left) and rows (painted from the top-left; use paint_cells for part of a map). A field set to null is removed. A drawing changes only its name, bank (tileset: ask the user first) and tile lines; a tile bank only its name. One undo step.',
     inputSchema: {
       type: 'object',
       properties: {
         kind: KIND,
         name: NAME,
-        changes: { type: 'object', description: 'The fields to set, e.g. {"frames": [...]} or {"name": "hero_run"}.' },
+        changes: {
+          type: 'object',
+          description: 'The fields to set, e.g. {"frames": [...]} or {"name": "hero_run"}.',
+        },
         summary: SUMMARY,
       },
       required: ['kind', 'changes', 'summary'],
@@ -161,7 +183,8 @@ const ASSET_TOOLS: AssistTool[] = [
   },
   {
     name: 'delete_asset',
-    description: 'Deletes an asset nothing else uses (Studio says what still uses it). One undo step.',
+    description:
+      'Deletes an asset nothing else uses (Studio says what still uses it). One undo step.',
     inputSchema: {
       type: 'object',
       properties: { kind: KIND, name: NAME, summary: SUMMARY },
@@ -188,7 +211,7 @@ const ASSET_TOOLS: AssistTool[] = [
   {
     name: 'place_stamp',
     description:
-      "Places a stamp on a background with its top-left cell at col, row, like the Stamp tool: its cells, and its collision boxes replacing the boxes under it. One undo step.",
+      'Places a stamp on a background with its top-left cell at col, row, like the Stamp tool: its cells, and its collision boxes replacing the boxes under it. One undo step.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -204,7 +227,7 @@ const ASSET_TOOLS: AssistTool[] = [
   {
     name: 'edit_map_layers',
     description:
-      "Adds and removes a background's collision boxes ({x, y, width, height, type} in pixels), objects ({type, x, y} plus any fields; Studio names them) and regions ({name, x, y, width, height}). remove.boxes takes the boxes wholly inside each rectangle (of its type, if given); remove.objects takes ids or \"type:<type>\"; remove.regions takes ids or names. One undo step.",
+      'Adds and removes a background\'s collision boxes ({x, y, width, height, type} in pixels), objects ({type, x, y} plus any fields; Studio names them) and regions ({name, x, y, width, height}). remove.boxes takes the boxes wholly inside each rectangle (of its type, if given); remove.objects takes ids or "type:<type>"; remove.regions takes ids or names. One undo step.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -212,15 +235,43 @@ const ASSET_TOOLS: AssistTool[] = [
         add: {
           type: 'object',
           properties: {
-            boxes: { type: 'array', items: { ...RECT, properties: { ...RECT.properties, type: { type: 'string' } }, required: [...RECT.required, 'type'] } },
-            objects: { type: 'array', items: { type: 'object', properties: { type: { type: 'string' }, x: { type: 'integer' }, y: { type: 'integer' } }, required: ['type', 'x', 'y'] } },
-            regions: { type: 'array', items: { ...RECT, properties: { ...RECT.properties, name: { type: 'string' } }, required: [...RECT.required, 'name'] } },
+            boxes: {
+              type: 'array',
+              items: {
+                ...RECT,
+                properties: { ...RECT.properties, type: { type: 'string' } },
+                required: [...RECT.required, 'type'],
+              },
+            },
+            objects: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  type: { type: 'string' },
+                  x: { type: 'integer' },
+                  y: { type: 'integer' },
+                },
+                required: ['type', 'x', 'y'],
+              },
+            },
+            regions: {
+              type: 'array',
+              items: {
+                ...RECT,
+                properties: { ...RECT.properties, name: { type: 'string' } },
+                required: [...RECT.required, 'name'],
+              },
+            },
           },
         },
         remove: {
           type: 'object',
           properties: {
-            boxes: { type: 'array', items: { ...RECT, properties: { ...RECT.properties, type: { type: 'string' } } } },
+            boxes: {
+              type: 'array',
+              items: { ...RECT, properties: { ...RECT.properties, type: { type: 'string' } } },
+            },
             objects: { type: 'array', items: { type: 'string' } },
             regions: { type: 'array', items: { type: 'string' } },
           },
@@ -232,7 +283,8 @@ const ASSET_TOOLS: AssistTool[] = [
   },
   {
     name: 'show_asset',
-    description: "Opens an asset in its editor, so the user sees what you are working on. Use it when the user wants to watch; it changes nothing.",
+    description:
+      'Opens an asset in its editor, so the user sees what you are working on. Use it when the user wants to watch; it changes nothing.',
     inputSchema: { type: 'object', properties: { kind: KIND, name: NAME }, required: ['kind'] },
   },
   {

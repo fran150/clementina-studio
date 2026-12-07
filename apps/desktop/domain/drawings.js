@@ -141,7 +141,8 @@ function cellInks(drawing, frame, cell, flipX = false, flipY = false) {
  * first appearance; 'first' for it), flip '', 'x', 'y' or 'xy' relative to
  * it, and banks the banks its pixels use (more than
  * one cannot be one sprite's colors). tiles[t] lists where tile t is used,
- * as {frame, cell}.
+ * as {frame, cell}. In a drawing whose frames are in blocks (tileBlock),
+ * every cell is a tile of its own.
  */
 export function tileReport(drawing) {
   const known = new Map(),
@@ -159,7 +160,7 @@ export function tileReport(drawing) {
           if (v) banks.add(pixelBank(v));
         }
       const key = plain.join('');
-      let entry = known.get(key);
+      let entry = drawing.tileBlock ? undefined : known.get(key);
       let how = 'same';
       if (!entry) {
         // A new tile: remember it under every flip, so a mirrored copy later
@@ -264,6 +265,7 @@ export function storedDrawing(d) {
     gridX: d.gridX ?? 0,
     gridY: d.gridY ?? 0,
     ...(d.tileset ? { tileset: d.tileset } : {}),
+    ...(d.tileBlock ? { tileBlock: d.tileBlock } : {}),
     ...(d.sprite ? { sprite: structuredClone(d.sprite) } : {}),
     frames: d.frames.map((f) => {
       const pose = packPose(d, f);
@@ -288,6 +290,7 @@ export function loadedDrawing(d) {
     gridX: d.gridX ?? 0,
     gridY: d.gridY ?? 0,
     ...(d.tileset ? { tileset: d.tileset } : {}),
+    ...(d.tileBlock ? { tileBlock: d.tileBlock } : {}),
     ...(d.sprite ? { sprite: structuredClone(d.sprite) } : {}),
     frames: d.frames.map((f) => ({
       ...(f.name ? { name: f.name } : {}),
@@ -306,7 +309,13 @@ export function loadedDrawing(d) {
 export const packTile = (t) => `${t.x},${t.y}:${t.tile}${t.flipX ? 'h' : ''}${t.flipY ? 'v' : ''}`;
 export function unpackTile(text) {
   const [, x, y, tile, flips] = /^(-?\d+),(-?\d+):(\d+)([hv]*)$/.exec(text) ?? [];
-  return { x: Number(x), y: Number(y), tile: Number(tile), flipX: flips?.includes('h') ?? false, flipY: flips?.includes('v') ?? false };
+  return {
+    x: Number(x),
+    y: Number(y),
+    tile: Number(tile),
+    flipX: flips?.includes('h') ?? false,
+    flipY: flips?.includes('v') ?? false,
+  };
 }
 
 // ===== blocks =====

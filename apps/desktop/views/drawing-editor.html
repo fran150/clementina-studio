@@ -195,16 +195,26 @@
         <label>X <input id="dwOriginX" type="number" /></label>
         <label>Y <input id="dwOriginY" type="number" /></label>
       </div>
-      <div id="dwOriginPresets" class="dwSegmented" role="group" aria-label="Put the origin at"></div>
+      <div
+        id="dwOriginPresets"
+        class="dwSegmented"
+        role="group"
+        aria-label="Put the origin at"
+      ></div>
       <p class="dwHint">The point the game positions: the cross on the canvas.</p>
       <h3>Collision boxes</h3>
       <div id="dwBoxList"></div>
       <button id="dwAddBox" type="button">Add a box around the art</button>
-      <p class="dwHint">Type, x, y, width, height in drawing pixels, and the frames that have it (empty: all).</p>
+      <p class="dwHint">
+        Type, x, y, width, height in drawing pixels, and the frames that have it (empty: all).
+      </p>
       <h3>Animations</h3>
       <div id="dwSeqList"></div>
       <button id="dwAddSeq" type="button">Add an animation</button>
-      <p class="dwHint">Frames as the frame bar numbers them: 1-4, R2 mirrored, 4:30 holds frame 4 for 30 ticks (60 a second).</p>
+      <p class="dwHint">
+        Frames as the frame bar numbers them: 1-4, R2 mirrored, 4:30 holds frame 4 for 30 ticks (60
+        a second).
+      </p>
       <div class="dwPreviewBox"><canvas id="dwSpritePreview"></canvas></div>
     </div>
     <p id="dwSpriteProblems" class="dwHint dwWarn"></p>
@@ -216,6 +226,18 @@
       <select id="dwTileset" aria-label="The tile bank this drawing packs into"></select
     ></label>
     <p id="dwBankNote" class="dwHint"></p>
+    <label class="dwCheckRow"
+      ><input id="dwBlockOn" type="checkbox" /> Frames in blocks of tiles</label
+    >
+    <div id="dwBlockBody" class="dwFields">
+      <label title="The tile the first frame's first cell takes, 1-255"
+        >From tile <input id="dwBlockFrom" type="number" min="1" max="255"
+      /></label>
+    </div>
+    <p class="dwHint">
+      Each frame's cells take tiles in one run, frame after frame, blank and repeated cells too, so
+      a game can copy a frame's tiles into place in one piece. No other cell shares them.
+    </p>
     <div id="dwReport" class="dwReport"></div>
     <ul class="dwLegend">
       <li><i class="dwKeyRepeat"></i> = Same tile used elsewhere</li>

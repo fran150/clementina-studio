@@ -23,17 +23,21 @@ const SHORTCUTS = {
     ['Ctrl/Cmd+Alt+A', 'Assist: AI help with drawing'],
     ['? or Ctrl/Cmd+/', 'This list'],
   ],
-  tiles: [
+  drawings: [
     ['S · B · E · G', 'Select · pencil · eraser · fill'],
-    ['L · R · O · I · H', 'Line · rectangle · ellipse · pick color · pan'],
+    ['L · R · O · I', 'Line · rectangle · ellipse · pick color'],
+    ['M · H', 'Move the reference image · pan'],
     ['Shift while drawing', 'Square or circle'],
-    ['Right-click', 'Erase with a painting tool; otherwise the edit menu'],
-    ['Shift+H · Shift+V', 'Flip the selection'],
+    ['Right-drag', 'Erase with a painting tool'],
+    ['Shift+H · Shift+V · Shift+R', 'Flip or rotate the selection'],
     ['Ctrl/Cmd+A', 'Select all'],
     ['Arrows', 'Move the selection'],
+    ['Shift+arrows', 'Move the whole frame'],
     ['Delete', 'Clear the selection'],
-    ['Ctrl/Cmd+Shift+V', 'Paste with the source palettes'],
-    ['Escape', 'Drop the selection or paste'],
+    ['Escape', 'Drop the selection'],
+    [', · .', 'Previous · next frame'],
+    ['P · 1 · 2 · 3', 'Art or pose layer · pose depth front, center, back'],
+    ['# · T', 'Show the grid · the tints'],
   ],
   backgrounds: [
     ['S · B · E · G', 'Select · pencil · eraser · fill'],
@@ -119,8 +123,8 @@ shortcutSheet.id = 'shortcutHelp';
 export function showShortcuts() {
   if (shortcutSheet.open) return;
   const names = {
-    tiles: 'Tilesets',
     drawings: 'Drawings',
+    banks: 'Tile banks',
     palettes: 'Palettes',
     overlays: 'Overlays',
     backgrounds: 'Backgrounds',

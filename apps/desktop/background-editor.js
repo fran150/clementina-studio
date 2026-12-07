@@ -33,7 +33,11 @@ const background = () => backgrounds[backgroundIndex];
 // The loaded window and visible screen over the canvas.
 const camera = backgroundCamera({ host, background, editor: () => editor, render: () => render() });
 // The map layers (collision boxes, objects, regions) and stamps: see grid/map-layers.js.
-const { edit: stampEdit } = ProjectHistory.editor({ parts: ['stamps'], label: 'Edit the stamps', after: () => render() });
+const { edit: stampEdit } = ProjectHistory.editor({
+  parts: ['stamps'],
+  label: 'Edit the stamps',
+  after: () => render(),
+});
 const layers = mapLayers({
   background,
   editor: () => editor,
@@ -206,7 +210,14 @@ editor.buildRails({
       'bgLeft',
       true,
     ),
-    StudioShell.panelToggle(stampLibrary, 'bgStampLibraryToggle', 'Stamps', 'stamp', 'bgLeft', true),
+    StudioShell.panelToggle(
+      stampLibrary,
+      'bgStampLibraryToggle',
+      'Stamps',
+      'stamp',
+      'bgLeft',
+      true,
+    ),
   ],
   tools: [
     editor.toolButton(
@@ -219,10 +230,26 @@ editor.buildRails({
     editor.toolButton('Fill (G)', 'fill', 'fill'),
     editor.toolButton('Rectangle (R)', 'rectangle', 'rectangle'),
     editor.toolButton('Pick tile (I)', 'picker', 'picker'),
-    editor.toolButton('Stamp — click to place the stamp picked in Stamps, cells and collision boxes', 'stamp', 'stampTool'),
-    editor.toolButton('Collision box — drag over cells; the box takes the hit type in Map layers', 'hitbox', 'boxTool'),
-    editor.toolButton('Object — click the cell above where it stands; it takes the object type in Map layers', 'mapObject', 'objectTool'),
-    editor.toolButton('Region — drag out a named rectangle: a room, camera bounds, a goal', 'region', 'regionTool'),
+    editor.toolButton(
+      'Stamp — click to place the stamp picked in Stamps, cells and collision boxes',
+      'stamp',
+      'stampTool',
+    ),
+    editor.toolButton(
+      'Collision box — drag over cells; the box takes the hit type in Map layers',
+      'hitbox',
+      'boxTool',
+    ),
+    editor.toolButton(
+      'Object — click the cell above where it stands; it takes the object type in Map layers',
+      'mapObject',
+      'objectTool',
+    ),
+    editor.toolButton(
+      'Region — drag out a named rectangle: a room, camera bounds, a goal',
+      'region',
+      'regionTool',
+    ),
     editor.toolButton(
       'Pan (H) — drag the canvas to scroll it; Space or the middle button pan with any other tool active',
       'pan',
@@ -253,7 +280,13 @@ tileLibrary.hidden = true;
 stampLibrary.hidden = true;
 statusPanel.hidden = true;
 layersPanel.hidden = true;
-for (const id of ['bgLibraryToggle', 'bgTileLibraryToggle', 'bgStampLibraryToggle', 'bgStatusToggle', 'bgLayersToggle'])
+for (const id of [
+  'bgLibraryToggle',
+  'bgTileLibraryToggle',
+  'bgStampLibraryToggle',
+  'bgStatusToggle',
+  'bgLayersToggle',
+])
   $(id).setAttribute('aria-expanded', 'false');
 
 renderBackgrounds.after(render);

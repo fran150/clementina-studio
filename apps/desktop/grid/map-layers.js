@@ -33,7 +33,16 @@ const REGION_NAME = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
 const MAX_HIT_TYPES = 8;
 
 // One color per hit type, the same wherever it shows.
-const TYPE_COLORS = ['#ff5a5a', '#4ad0ff', '#ffd23f', '#7cff6b', '#ff7ae0', '#b18cff', '#ff9f43', '#ffffff'];
+const TYPE_COLORS = [
+  '#ff5a5a',
+  '#4ad0ff',
+  '#ffd23f',
+  '#7cff6b',
+  '#ff7ae0',
+  '#b18cff',
+  '#ff9f43',
+  '#ffffff',
+];
 /** Every hit type name the project uses, sorted: the order the build numbers them. */
 export function projectHitTypes(backgrounds, shapes) {
   const names = new Set();
@@ -56,6 +65,7 @@ export function hitColor(types, type) {
  * @param {() => any} o.editor The grid editor.
  * @param {(label: string, fn: () => void) => void} o.edit An undoable edit of the backgrounds.
  * @param {(label: string, fn: () => void) => void} o.editStamps An undoable edit of the stamps.
+ * @param {() => void} o.render Redraws the background editor.
  * @param {() => any[]} o.backgrounds Every background, for the hit type list.
  * @param {() => any[]} o.shapes Every shape, for the hit type list.
  */
@@ -82,7 +92,9 @@ export function mapLayers(o) {
       return null;
     }
     if (!types().includes(type) && types().length >= MAX_HIT_TYPES) {
-      setStatus(`A project has at most ${MAX_HIT_TYPES} hit types: they are the bits of a byte. Reuse one of ${types().join(', ')}.`);
+      setStatus(
+        `A project has at most ${MAX_HIT_TYPES} hit types: they are the bits of a byte. Reuse one of ${types().join(', ')}.`,
+      );
       return null;
     }
     return type;
@@ -97,7 +109,13 @@ export function mapLayers(o) {
         const r = dragRegion(anchor, col, row);
         edit('New collision box', () => {
           a.boxes = a.boxes ?? [];
-          a.boxes.push({ x: r.col * 8, y: r.row * 8, width: r.width * 8, height: r.height * 8, type });
+          a.boxes.push({
+            x: r.col * 8,
+            y: r.row * 8,
+            width: r.width * 8,
+            height: r.height * 8,
+            type,
+          });
           chosen = { kind: 'box', index: a.boxes.length - 1 };
         });
       },
@@ -109,7 +127,9 @@ export function mapLayers(o) {
           type = $('bgObjectType').value.trim();
         if (!a) return;
         if (!OBJECT_TYPE.test(type)) {
-          setStatus('Name the object type first: a letter, then letters, digits or _, like seal or coin.');
+          setStatus(
+            'Name the object type first: a letter, then letters, digits or _, like seal or coin.',
+          );
           return o.render();
         }
         edit('New map object', () => {
@@ -128,7 +148,14 @@ export function mapLayers(o) {
         edit('New region', () => {
           a.regions = a.regions ?? [];
           const name = freshName(a.regions, 'Region');
-          a.regions.push({ id: uniqueId(a.regions, name), name, x: r.col * 8, y: r.row * 8, width: r.width * 8, height: r.height * 8 });
+          a.regions.push({
+            id: uniqueId(a.regions, name),
+            name,
+            x: r.col * 8,
+            y: r.row * 8,
+            width: r.width * 8,
+            height: r.height * 8,
+          });
           chosen = { kind: 'region', index: a.regions.length - 1 };
         });
       },
@@ -138,7 +165,14 @@ export function mapLayers(o) {
         editor().paintCanvas();
         layout();
         const s = stamps[stampIndex];
-        if (s) outlineDrag($('bgCanvas').getContext('2d'), { col, row }, col + s.width - 1, row + s.height - 1, '#ff7ae0');
+        if (s)
+          outlineDrag(
+            $('bgCanvas').getContext('2d'),
+            { col, row },
+            col + s.width - 1,
+            row + s.height - 1,
+            '#ff7ae0',
+          );
       },
       commit(anchor, col, row) {
         placeStamp(col, row);
@@ -146,7 +180,10 @@ export function mapLayers(o) {
     },
   };
   function uniqueId(items, base) {
-    const stem = String(base).replace(/[^A-Za-z0-9._:-]+/g, '-').slice(0, 56) || 'item';
+    const stem =
+      String(base)
+        .replace(/[^A-Za-z0-9._:-]+/g, '-')
+        .slice(0, 56) || 'item';
     let id = stem;
     for (let n = 2; items.some((i) => i.id === id); n++) id = `${stem}-${n}`;
     return id;
@@ -158,7 +195,9 @@ export function mapLayers(o) {
       s = stamps[stampIndex];
     if (!a) return;
     if (!s) {
-      setStatus('Make a stamp first: select cells with the Select tool, then New stamp from selection.');
+      setStatus(
+        'Make a stamp first: select cells with the Select tool, then New stamp from selection.',
+      );
       return o.render();
     }
     edit(`Stamp ${s.name}`, () => {
@@ -181,7 +220,13 @@ export function mapLayers(o) {
         const x = left + b.x,
           y = top + b.y;
         if (x >= right || y >= bottom) continue;
-        a.boxes.push({ x, y, width: Math.min(b.width, right - x), height: Math.min(b.height, bottom - y), type: b.type });
+        a.boxes.push({
+          x,
+          y,
+          width: Math.min(b.width, right - x),
+          height: Math.min(b.height, bottom - y),
+          type: b.type,
+        });
       }
       if (!a.boxes.length) delete a.boxes;
     });
@@ -204,14 +249,17 @@ export function mapLayers(o) {
       bottom = top + rect.height * 8;
     const cells = [];
     for (let y = 0; y < rect.height; y++)
-      for (let x = 0; x < rect.width; x++) cells.push({ ...a.cells[(rect.row + y) * a.width + rect.col + x] });
+      for (let x = 0; x < rect.width; x++)
+        cells.push({ ...a.cells[(rect.row + y) * a.width + rect.col + x] });
     // The boxes inside the selection, clipped to it.
     const boxes = (a.boxes ?? []).flatMap((b) => {
       const x0 = Math.max(b.x, left),
         y0 = Math.max(b.y, top),
         x1 = Math.min(b.x + b.width, right),
         y1 = Math.min(b.y + b.height, bottom);
-      return x1 > x0 && y1 > y0 ? [{ x: x0 - left, y: y0 - top, width: x1 - x0, height: y1 - y0, type: b.type }] : [];
+      return x1 > x0 && y1 > y0
+        ? [{ x: x0 - left, y: y0 - top, width: x1 - x0, height: y1 - y0, type: b.type }]
+        : [];
     });
     editStamps('New stamp', () => {
       const name = freshName(stamps, 'Stamp');
@@ -243,13 +291,24 @@ export function mapLayers(o) {
     // The animation named after the type, else the shape so named, else the
     // fullest frame of the sprite (<type>_1, _2…): an icicle shows as its
     // spike, not the drop it starts as.
-    const frames = shapes.filter((x) => new RegExp(`^${t.replace(/[^a-z0-9_]/g, '')}_\\d+$`).test(x.name.toLowerCase()));
-    const fullest = frames.sort((a, b) => b.sprites.length - a.sprites.length || spriteArea(b) - spriteArea(a))[0];
+    const frames = shapes.filter((x) =>
+      new RegExp(`^${t.replace(/[^a-z0-9_]/g, '')}_\\d+$`).test(x.name.toLowerCase()),
+    );
+    const fullest = frames.sort(
+      (a, b) => b.sprites.length - a.sprites.length || spriteArea(b) - spriteArea(a),
+    )[0];
     const shape =
-      shapes.find((x) => x.id === anim?.frames[0]?.shapeId) ?? shapes.find((x) => x.name.toLowerCase() === t) ?? fullest;
+      shapes.find((x) => x.id === anim?.frames[0]?.shapeId) ??
+      shapes.find((x) => x.name.toLowerCase() === t) ??
+      fullest;
     const tileset = shape && tilesetById(shape.tilesetId);
     if (!shape?.sprites.length || !tileset) return null;
-    const key = JSON.stringify([shape.sprites, shape.tilesetId, tileset.chr.length, tileset.chr.reduce((h, v, i) => (h + v * (i + 1)) % 1e9, 0)]);
+    const key = JSON.stringify([
+      shape.sprites,
+      shape.tilesetId,
+      tileset.chr.length,
+      tileset.chr.reduce((h, v, i) => (h + v * (i + 1)) % 1e9, 0),
+    ]);
     if (artCache.has(key)) return artCache.get(key);
     const bounds = spriteBounds(shape.sprites);
     const c = document.createElement('canvas');
@@ -278,7 +337,10 @@ export function mapLayers(o) {
     const zoom = editor().zoom,
       list = types();
     const tool = editor().tool;
-    wrap.classList.toggle('picking', ['boxTool', 'objectTool', 'regionTool', 'select'].includes(tool) === false);
+    wrap.classList.toggle(
+      'picking',
+      ['boxTool', 'objectTool', 'regionTool', 'select'].includes(tool) === false,
+    );
     const marks = [];
     const rect = (kind, index, x, y, w, h, color, label) => {
       const el = document.createElement('div');
@@ -308,14 +370,28 @@ export function mapLayers(o) {
       marks.push(el);
     };
     if (shown.region)
-      (a.regions ?? []).forEach((r, i) => rect('region', i, r.x, r.y, r.width, r.height, '#ffd23f', r.name));
-    if (shown.box) (a.boxes ?? []).forEach((b, i) => rect('box', i, b.x, b.y, b.width, b.height, hitColor(list, b.type), null));
+      (a.regions ?? []).forEach((r, i) =>
+        rect('region', i, r.x, r.y, r.width, r.height, '#ffd23f', r.name),
+      );
+    if (shown.box)
+      (a.boxes ?? []).forEach((b, i) =>
+        rect('box', i, b.x, b.y, b.width, b.height, hitColor(list, b.type), null),
+      );
     if (shown.object)
       (a.objects ?? []).forEach((ob, i) => {
         // An object whose type names a sprite shows it, standing on its origin.
         const art = objectArt(ob.type);
         if (!art) return rect('object', i, ob.x - 3, ob.y - 6, 6, 6, '#7cff6b', ob.type);
-        rect('object', i, ob.x + art.bounds.x, ob.y + art.bounds.y, art.bounds.width, art.bounds.height, '#7cff6b', ob.type);
+        rect(
+          'object',
+          i,
+          ob.x + art.bounds.x,
+          ob.y + art.bounds.y,
+          art.bounds.width,
+          art.bounds.height,
+          '#7cff6b',
+          ob.type,
+        );
         const img = document.createElement('img');
         img.src = art.url;
         img.className = 'bgObjectArt';
@@ -374,8 +450,16 @@ export function mapLayers(o) {
     for (const kind of ['box', 'object', 'region']) $(`bgShow-${kind}`).checked = shown[kind];
     const items = [
       ...(a.regions ?? []).map((r, index) => ({ kind: 'region', index, name: `Region ${r.name}` })),
-      ...(a.objects ?? []).map((ob, index) => ({ kind: 'object', index, name: `${ob.type} at ${ob.x}, ${ob.y}` })),
-      ...(a.boxes ?? []).map((b, index) => ({ kind: 'box', index, name: `${b.type} ${b.width}×${b.height} at ${b.x}, ${b.y}` })),
+      ...(a.objects ?? []).map((ob, index) => ({
+        kind: 'object',
+        index,
+        name: `${ob.type} at ${ob.x}, ${ob.y}`,
+      })),
+      ...(a.boxes ?? []).map((b, index) => ({
+        kind: 'box',
+        index,
+        name: `${b.type} ${b.width}×${b.height} at ${b.x}, ${b.y}`,
+      })),
     ];
     $('bgLayerCount').textContent =
       `${(a.boxes ?? []).length} boxes · ${(a.objects ?? []).length} objects · ${(a.regions ?? []).length} regions`;
@@ -407,7 +491,17 @@ export function mapLayers(o) {
     return () => {
       const it = item();
       if (!it) return;
-      const input = $({ x: 'bgItemX', y: 'bgItemY', width: 'bgItemW', height: 'bgItemH', type: 'bgItemType', value: 'bgItemValue', name: 'bgItemName' }[field]);
+      const input = $(
+        {
+          x: 'bgItemX',
+          y: 'bgItemY',
+          width: 'bgItemW',
+          height: 'bgItemH',
+          type: 'bgItemType',
+          value: 'bgItemValue',
+          name: 'bgItemName',
+        }[field],
+      );
       const value = parse(input.value);
       const problem = check(value, it);
       if (problem) {
@@ -426,7 +520,9 @@ export function mapLayers(o) {
     const a = background(),
       limit = (axis === 'x' ? a.width : a.height) * 8,
       size = axis === 'x' ? (it.width ?? 0) : (it.height ?? 0);
-    return Number.isInteger(v) && v >= 0 && v + size <= limit ? null : `That puts it outside the map: 0 to ${limit - size}.`;
+    return Number.isInteger(v) && v >= 0 && v + size <= limit
+      ? null
+      : `That puts it outside the map: 0 to ${limit - size}.`;
   };
   const size = (axis) => (v, it) => {
     const a = background(),
@@ -437,14 +533,25 @@ export function mapLayers(o) {
   $('bgItemY').onchange = setField('y', int, inMap('y'));
   $('bgItemW').onchange = setField('width', int, size('x'));
   $('bgItemH').onchange = setField('height', int, size('y'));
-  $('bgItemType').onchange = setField('type', (v) => v.trim(), (v) =>
-    (chosen?.kind === 'box' ? HIT_TYPE : OBJECT_TYPE).test(v) ? null : 'Not a valid type name.',
+  $('bgItemType').onchange = setField(
+    'type',
+    (v) => v.trim(),
+    (v) =>
+      (chosen?.kind === 'box' ? HIT_TYPE : OBJECT_TYPE).test(v) ? null : 'Not a valid type name.',
   );
-  $('bgItemValue').onchange = setField('value', int, (v) => (Number.isInteger(v) && v >= 0 && v <= 255 ? null : 'A value is 0 to 255.'));
-  $('bgItemName').onchange = setField('name', (v) => v.trim(), (v, it) =>
-    REGION_NAME.test(v) && !(background().regions ?? []).some((r) => r !== it && r.name.toLowerCase() === v.toLowerCase())
-      ? null
-      : 'Use a unique name: a letter, then letters, digits or _.',
+  $('bgItemValue').onchange = setField('value', int, (v) =>
+    Number.isInteger(v) && v >= 0 && v <= 255 ? null : 'A value is 0 to 255.',
+  );
+  $('bgItemName').onchange = setField(
+    'name',
+    (v) => v.trim(),
+    (v, it) =>
+      REGION_NAME.test(v) &&
+      !(background().regions ?? []).some(
+        (r) => r !== it && r.name.toLowerCase() === v.toLowerCase(),
+      )
+        ? null
+        : 'Use a unique name: a letter, then letters, digits or _.',
   );
   $('bgLayerDelete').onclick = () => {
     const a = background();
@@ -472,7 +579,10 @@ export function mapLayers(o) {
         renderStamps();
       },
       rename: (i, name) => {
-        if (!REGION_NAME.test(name) || stamps.some((s, j) => j !== i && s.name.toLowerCase() === name.toLowerCase())) {
+        if (
+          !REGION_NAME.test(name) ||
+          stamps.some((s, j) => j !== i && s.name.toLowerCase() === name.toLowerCase())
+        ) {
           setStatus('Use a unique stamp name: a letter, then letters, digits or _.');
           return false;
         }

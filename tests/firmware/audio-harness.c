@@ -6,6 +6,7 @@
 // Scenario lines, one command each:
 //   w <voice> <field> <value>   a program's write to a voice register
 //   m <value>                   a write to AUDIO_VOLUME
+//   f <field> <value>           a write to the filter block
 //   track <voice> <hex bytes>   bytes at the voice's track base, then AUDIO_SEQ_LOAD
 //   start|stop|take|give <mask> AUDIO_SEQ_START / SEQ_STOP / VOICE_TAKE / VOICE_RELEASE
 //   run <ticks>                 that many sequencer ticks: MIA_AUDIO_SAMPLES_PER_TICK
@@ -46,6 +47,12 @@ int main(void) {
             unsigned value;
             sscanf(line + 1, "%u", &value);
             uint32_t offset = MIA_AUDIO_HEADER_OFFSET + MIA_AUDIO_HEADER_VOLUME;
+            mem[offset] = (uint8_t)value;
+            mia_audio_core1_on_write(offset, (uint8_t)value);
+        } else if (!strcmp(cmd, "f")) {
+            unsigned field, value;
+            sscanf(line + 1, "%u %u", &field, &value);
+            uint32_t offset = MIA_AUDIO_FILTER_OFFSET + field;
             mem[offset] = (uint8_t)value;
             mia_audio_core1_on_write(offset, (uint8_t)value);
         } else if (!strcmp(cmd, "track")) {

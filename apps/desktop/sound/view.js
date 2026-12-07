@@ -11,7 +11,7 @@ import {
   PITCH_HIGH,
   PITCH_LOW,
   RULER_H,
-  WAVE_SHORT,
+  WAVE_ROWS,
   frames,
   sf,
   sound,
@@ -117,7 +117,7 @@ function drawFrames(ctx, list, ls, first, last, semitoneY) {
       bar = Math.max(1, Math.round(frameX(f + 1)) - left - (fw >= 6 ? 2 : 0));
     for (const lane of ls) {
       const bottom = lane.top + lane.height;
-      ctx.globalAlpha = lane.key === 'pulse' && fr.wave !== 1 ? 0.3 : 1;
+      ctx.globalAlpha = lane.key === 'pulse' && !A()?.usesPulse(fr.wave) ? 0.3 : 1;
       if (lane.key === 'freq') {
         if (!fr.freq) continue;
         const y = clamp(semitoneY(A().frequencyNote(fr.freq)), lane.top, bottom);
@@ -126,9 +126,12 @@ function drawFrames(ctx, list, ls, first, last, semitoneY) {
         ctx.fillStyle = lane.color;
         ctx.fillRect(x, y - 1, bar, 3);
       } else if (lane.key === 'wave') {
-        const row = lane.height / 5;
+        // A bar on each of the frame's waveform bits' rows.
+        const row = lane.height / WAVE_ROWS.length;
         ctx.fillStyle = lane.color;
-        ctx.fillRect(x, lane.top + fr.wave * row + 1, bar, row - 2);
+        WAVE_ROWS.forEach(({ value }, i) => {
+          if (fr.wave & value) ctx.fillRect(x, lane.top + i * row + 1, bar, row - 2);
+        });
       } else if (lane.key === 'gate') {
         if (fr.gate) {
           ctx.fillStyle = lane.color;
@@ -168,8 +171,8 @@ function drawLabels(ctx, ls, h, semitoneY) {
           ctx.fillText('C' + s / 12, right, y + 3);
       }
     if (lane.key === 'wave')
-      WAVE_SHORT.forEach((name, i) =>
-        ctx.fillText(name, right, lane.top + ((i + 0.5) * lane.height) / 5 + 3),
+      WAVE_ROWS.forEach(({ label }, i) =>
+        ctx.fillText(label, right, lane.top + ((i + 0.5) * lane.height) / WAVE_ROWS.length + 3),
       );
     if (lane.key === 'volume' || lane.key === 'pulse') {
       ctx.fillText('255', right, lane.top + 22);
@@ -185,7 +188,7 @@ function frameText(f) {
   if (!fr) return '';
   const hz = fr.freq / 16,
     note = fr.freq ? (A()?.noteName(A().frequencyNote(fr.freq)) ?? '') : '—';
-  return `Frame ${f + 1} of ${frames().length} · ${(f / 60).toFixed(2)} s<br>${fr.freq ? `${hz.toFixed(1)} Hz, near ${note}` : '0 Hz — silent'}<br>Volume ${fr.volume} · pulse width ${fr.pulse} (${Math.round(fr.pulse / 2.56)}%)<br>${A()?.WAVES[fr.wave] ?? fr.wave} · gate ${fr.gate ? 'on' : 'off'}`;
+  return `Frame ${f + 1} of ${frames().length} · ${(f / 60).toFixed(2)} s<br>${fr.freq ? `${hz.toFixed(1)} Hz, near ${note}` : '0 Hz — silent'}<br>Volume ${fr.volume} · pulse width ${fr.pulse} (${Math.round((A()?.pulseDuty(fr.pulse) ?? (256 - fr.pulse) / 256) * 100)}%)<br>${A()?.waveName(fr.wave) ?? fr.wave} · gate ${fr.gate ? 'on' : 'off'}`;
 }
 /** Updates the position and the readout for the hovered or selected frame. */
 export function sync() {

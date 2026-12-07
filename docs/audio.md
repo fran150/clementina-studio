@@ -19,21 +19,34 @@ is a 16-byte register record at `$12010 + 16·v`:
 | Register | Range | Meaning |
 | --- | --- | --- |
 | `FREQ_L`/`FREQ_H` | 0–65535 | Frequency in Hz × 16 (12.4 fixed point), under 4096 Hz |
-| `WAVEFORM` | 0–4 | Sine, pulse, saw, triangle, noise (noise is pitched) |
-| `PULSE_WIDTH` | 0–255 | The pulse's duty; 128 is square |
+| `WAVEFORM` | bits | Sine `$08`, and the SID's triangle `$10`, saw `$20`, pulse `$40` and noise `$80` (pitched, 16 values a cycle); several combine, and 0 is silent |
+| `PULSE_WIDTH` | 0–255 | Where the pulse goes high; 128 is square |
 | `ATTACK_DECAY`, `SUSTAIN_RELEASE` | four nibbles | Attack, decay and release are rates (2 ms to 24 s); sustain is a level |
 | `VOLUME` | 0–255 | A linear trim after the envelope |
 | `PAN` | −64–63 | A linear balance |
-| `CONTROL` | gate, reset phase | The gate's rising edge starts the attack, its falling edge the release |
+| `CONTROL` | gate, reset phase, sync, ring | The gate's rising edge starts the attack, its falling edge the release; `SYNC` and `RING` take their source from `MOD_SOURCE` |
+| `MOD_SOURCE` | 0–3 | The voice that drives this one's sync and ring modulation; the previous voice after reset |
 
-A master `AUDIO_VOLUME`, 0–15, scales the mix.
+A master `AUDIO_VOLUME`, 0–15, scales the mix. A filter block at `$12050`
+(cutoff in Hz, resonance, low/band/high-pass mode, a routing bit per voice)
+runs a state-variable filter on the routed voices before the mix.
+
+Studio's instruments and sound effects use every waveform, alone or
+combined. An instrument can also use hard sync and ring modulation from the
+previous voice and go through the song's filter, and can start each note with
+up to 8 frames of their own waveform and pitch: a drum is a frame of noise and
+then a tone. Sound effects leave `SYNC`, `RING`, `MOD_SOURCE` and the filter
+as they are. The engine models them all, sample for sample (see Preview
+fidelity).
 
 A voice is driven one of two ways:
 
 - **The background sequencer.** Each voice can run a *track*: bytes in MIA
-  RAM of `NOTE` (frequency and duration) and `REST` (duration), where
+  RAM of `NOTE` and `TIE` (frequency and duration) and `REST` (duration), where
   durations are 24-bit sample counts, and the zero-duration opcodes
-  `SET_WAVE`, `SET_ADSR`, `SET_PULSE`, `SET_VOL` and `SET_PAN`. A track ends
+  `SET_WAVE`, `SET_ADSR`, `SET_PULSE`, `SET_VOL`, `SET_PAN`, `SET_MOD` (a
+  voice's sync, ring, filter routing and modulating voice) and `SET_FILTER`
+  (the shared filter's cutoff, resonance and mode). A track ends
   with `END`, or loops with a `JUMP`. Once `AUDIO_SEQ_START` starts the
   tracks, MIA plays them on its own. The 6502 pays nothing per note.
 - **Program writes.** A program writes a voice's registers through its
@@ -45,17 +58,19 @@ A voice is driven one of two ways:
 
 Three details of the firmware shape everything below.
 
-1. **A `NOTE` sets the gate, and an envelope restarts only on the gate's
-   rising edge.** Two `NOTE`s in a row therefore slide from one pitch to the
-   next under one envelope. A note that should attack again needs the gate
-   to fall first. `NOTE` also resets the oscillator's phase every time.
+1. **Every `NOTE` attacks; a `TIE` doesn't.** `NOTE` drops the gate and
+   raises it again, so its envelope starts over even straight after another
+   `NOTE`, and it resets the oscillator's phase. `TIE` changes only the
+   frequency of the note that is sounding: the envelope carries on and the
+   phase is kept. A `TIE` on a released voice has nothing to carry on and
+   starts a note, as `NOTE` does.
 2. **The sequencer holds an event for exactly its duration field.** The
    sample that decodes the event counts, and a duration of 0 still takes that
    sample. clementina-6502's `audio_sequencer_test.go` asserts the same
    timing.
-3. **Nothing on the sequencer changes a frequency except `NOTE`.** So a
-   sequenced pitch move resets the phase at every step. A program writing
-   `FREQ_L`/`FREQ_H` directly slides smoothly.
+3. **The sequencer changes registers only at its events.** A pitch slide on
+   it is a run of `TIE`s, one per step. A program writing `FREQ_L`/`FREQ_H`
+   directly changes the pitch whenever it writes.
 
 ## Two editors, one engine
 
@@ -64,8 +79,8 @@ plays them through two different paths, though, and that difference decides
 what each one is:
 
 - A **song** runs on the sequencer: up to four voices at once, notes on a
-  musical grid, a loop, no cost to the game. It cannot move a register in
-  the middle of a note.
+  musical grid, a loop, no cost to the game. It changes a voice's registers
+  only at its events: the notes, ties and `SET_` opcodes of its tracks.
 - A **sound effect** is what a program writes to one voice, frame by frame:
   pitch sweeps, volume and pulse-width moves, a noise burst turning into a
   tone. It is written by a small driver, on a voice the song leaves free or
@@ -86,8 +101,8 @@ is real:
 | Studio term | Means | Hardware |
 | --- | --- | --- |
 | voice | one of four, numbered 0–3 | a register record; one track |
-| instrument | waveform, pulse width, envelope and volume, named | what `SET_WAVE`, `SET_ADSR`, `SET_PULSE` and `SET_VOL` put on a voice |
-| song | four voices of notes on a step grid, a tempo and a loop | four tracks started together |
+| instrument | waveform, pulse width, envelope and volume, sync, ring and the filter, and start frames, named | what `SET_WAVE`, `SET_ADSR`, `SET_PULSE`, `SET_VOL` and `SET_MOD` put on a voice; its start frames, a `SET_WAVE` and 1/60 s of `NOTE` or `TIE` each |
+| song | four voices of notes on a step grid, a tempo, a loop and a filter | four tracks started together; the filter is a `SET_FILTER` on the first one |
 | note | a pitch, a start and a length in steps, an instrument, legato or not | a `NOTE`, or a `TIE` when it is legato |
 | sound | one voice's registers for each 60 Hz frame, with one envelope and pan | what a driver writes to the voice it takes |
 | frame | 1/60 s: 400 samples | one tick of `TI`, the machine's 60 Hz clock |
@@ -147,16 +162,23 @@ is what a driver writes, frame by frame:
 The Generate buttons make the effects games ask for most, sfxr-style: blip,
 coin, jump, laser, explosion, hit, power-up and random. Each click is a new
 take, from a new seed. `generateSound(preset, seed)` makes the same sound
-again from the same seed.
+again from the same seed. Explosions and hits use the noise, and random
+picks combined waveforms too.
 
 ## Preview fidelity
 
 `MiaEngine` reproduces `audio.c` sample for sample:
 
-- the sine table, the oscillators and the noise generator;
+- the sine table and the oscillators;
+- the waveforms and their combinations, and the noise's shift register,
+  clocked 16 times a cycle;
+- hard sync and ring modulation from each voice's `MOD_SOURCE`;
+- the filter: its cutoff table, coefficients and integer state-variable
+  filter, in stereo, and the states' reset while nothing is routed;
 - the envelope's rate and level tables;
 - the fixed-point gain, pan and master stages, and the 10-bit clamp;
-- the live-write queue;
+- the live-write queue, including the filter block, and the resync from
+  RAM when it overflows;
 - the sequencer, with its budgets and the `VOICE_RELEASE` catch-up.
 
 `npm run test:firmware` holds it to that. It compiles clementina-mia's own
@@ -165,7 +187,12 @@ plays every scenario in `tests/firmware/audio-scenarios.mjs` on both the
 firmware and the engine. It compares every sample. The scenarios exercise
 each waveform, envelopes, pan and master volume, the write queue, compiled
 songs with legato and loops, every generated sound, and a sound taking a
-voice from a song and giving it back. The firmware's output hashes are
+voice from a song and giving it back. Six more cover the combined
+waveforms and those that play nothing (`sid`), sync and ring modulation,
+including a track keeping `RING` through its notes (`mod`), the filter's
+modes, cutoffs and resonance (`filter`), a queue overflow (`flood`), a song
+and a sound in combined waveforms with the filter on (`sidsong`), and a song
+whose instruments use sync, ring, the filter and start frames (`modsong`). The firmware's output hashes are
 recorded in `tests/audio.test.mjs`, so `npm test` checks the engine without
 the firmware checkout. Rerun the cross-check when the firmware's audio
 changes.
@@ -203,32 +230,20 @@ For audio:
 - **Voices.** Which voices a song leaves free for sound effects is the game's
   decision. It says which voice each `PlaySound` uses.
 
-## Findings for the firmware and ROM
-
-Found while building this; recorded here rather than worked around silently.
-
-- **`TRACK` never lowers the gate between notes.** Rule 1 above then makes
-  every run of notes one slide under one envelope. Under a plucked envelope
-  with sustain 0, only the first note of `"C D E F"` is heard. Studio avoids
-  this with a one-sample `REST` before each note that should attack again.
-- **The sequencer has no way to move a frequency without `NOTE`.** A
-  zero-duration `SET_FREQ` opcode, with no gate and no phase reset, would
-  let sound effects run on the sequencer with their sweeps intact, at no
-  6502 cost. It would also give songs true portamento.
-
 ## Editors
 
 **Sounds.** A library of sounds on the left. The frames run across five
 lanes:
 
 - pitch, on a log scale that snaps to semitones while Snap is on;
-- volume and pulse width, dimmed on frames whose waveform is not pulse;
-- waveform;
+- volume and pulse width, dimmed on frames whose waveform has no pulse;
+- waveform, a row for each waveform bit;
 - gate.
 
 The pencil (B) draws values, the line (L) drags an even ramp (an even pitch
 sweep, a volume fade), and the eraser (E) and a painting tool's right button
-write 0. The Select tool (S) takes a range of frames to copy, cut, paste,
+write 0. In the waveform lane, each row stacks its waveform on the frame's,
+combining them; erasing a row takes just that waveform out. The Select tool (S) takes a range of frames to copy, cut, paste,
 duplicate or delete. The right rail reverses the frames (Shift+H), inverts
 their pitch (Shift+V) and transposes them (↑ and ↓; Shift for an octave);
 these act on the whole sound when no frames are selected. The Sound panel on
@@ -254,9 +269,15 @@ Clicking an instrument gives it to the selected notes.
 
 The ruler sets the cursor that playing and pasting start from. Its
 right-click menu plays from there or sets the loop. The Song panel holds the
-tempo, step size, meter, length, loop, each voice's pan and the sequencer
-sizes. The Instrument panel holds the waveform, pulse width, volume and
-envelope. Click the roll's keyboard to hear the instrument. A song plays on
+tempo, step size, meter, length, loop, the filter (cutoff, resonance and
+mode; the song sets it when it starts if any of its instruments go through
+it), each voice's pan and the sequencer sizes. The Instrument panel holds the
+waveform (a checkbox for each; check several to combine them), pulse width,
+volume, sync, ring and the filter, the start frames (each a waveform and a
+pitch, in semitones from the note or a fixed note) and the envelope. A new
+project's kit is Lead, Bass, Keys, and Kick, Snare and Hat made of start
+frames. Click the roll's keyboard to hear the instrument, frames and filter
+included. A song plays on
 from wherever it is when it is edited.
 
 Space plays and stops in both editors when tapped, and pans while held, as

@@ -1,23 +1,30 @@
 // The engine: clementina-mia src/mia/audio/audio.c, bit for bit — the same
-// sine table, oscillators and noise generator, envelope rate and level
-// tables, fixed-point gain chain, pan law and 10-bit output clamp, and the
-// same sequencer, timing included. The sequencer holds a NOTE, TIE or REST for
-// exactly its duration field, counting the tick that decodes it, and a
-// duration of 0 still takes that tick (clementina-6502's
-// audio_sequencer_test.go asserts the same).
+// sine table, oscillators, noise generator and combined waveforms, sync and
+// ring modulation, filter, envelope rate and level tables, fixed-point gain
+// chain, pan law and 10-bit output clamp, and the same sequencer, timing
+// included. The sequencer holds a NOTE, TIE or REST for exactly its duration
+// field, counting the tick that decodes it, and a duration of 0 still takes
+// that tick (clementina-6502's audio_sequencer_test.go asserts the same).
 import {
   CONTROL_GATE,
   CONTROL_RESET_PHASE,
+  CONTROL_RING,
+  CONTROL_SYNC,
+  FILTER,
   OP,
   PAN_MAX,
   PAN_MIN,
   OUTPUT_PER_TICK,
   REG,
+  SEQ_MOD_FILTER,
   VOICE_COUNT,
+  WAVE_NOISE,
   WAVE_PULSE,
 } from './model.js';
 import {
   ATTACK,
+  Filter,
+  LFSR_SEED,
   OUT_MAX,
   OUT_MIN,
   OUT_SCALE,
@@ -25,18 +32,27 @@ import {
   RELEASE,
   Sequencer,
   Voice,
+  clockLfsr,
+  emptyFilter,
   emptySequencer,
   envelopeStep,
   eventTicks,
+  filterRun,
+  filterUpdate,
   isTimed,
   jumpTarget,
-  next,
+  sample,
 } from './voice.js';
+
+/** Where the filter block starts, counted from the audio block's start ($12050). */
+const FILTER_LOC = 16 + 16 * VOICE_COUNT;
 
 /** MIA's audio block and sequencer, as audio.c runs them in its 48 kHz interrupt (a 24 kHz tick). */
 export class MiaEngine {
   /** Each voice's 16-byte register record, as MIA RAM holds it. */
   readonly regs = new Uint8Array(16 * VOICE_COUNT);
+  /** The filter block, as MIA RAM holds it. */
+  readonly filterRegs = new Uint8Array(16);
   /** AUDIO_VOLUME as MIA RAM holds it, and as the engine last applied it. */
   masterRegister = 15;
   master = 15;
@@ -46,6 +62,8 @@ export class MiaEngine {
   finishedTracks = 0;
   private voices: Voice[] = [];
   private seqs: Sequencer[] = [];
+  private filter: Filter = emptyFilter();
+  // Each voice's phase before the sample's step.
   constructor() {
     this.reset();
   }
@@ -53,6 +71,8 @@ export class MiaEngine {
   /** AUDIO_RESET then AUDIO_ENABLE: every voice at the firmware's defaults, synced, and no tracks. */
   reset(): void {
     this.regs.fill(0);
+    this.filterRegs.fill(0);
+    this.filter = emptyFilter();
     this.masterRegister = this.master = 15;
     this.clock = 0;
     this.finishedTracks = 0;
@@ -66,6 +86,7 @@ export class MiaEngine {
       this.regs[b + REG.SUSTAIN_RELEASE] = 0xf5;
       this.regs[b + REG.WAVEFORM] = WAVE_PULSE;
       this.regs[b + REG.VOLUME] = 255;
+      this.regs[b + REG.MOD_SOURCE] = (v + VOICE_COUNT - 1) % VOICE_COUNT;
       this.voices.push({
         freq: 0,
         inc: 0,
@@ -79,12 +100,12 @@ export class MiaEngine {
         control: 0,
         panL: 64,
         panR: 64,
-        sample: 0,
         adsr: RELEASE,
         vol: 0,
         phase: 0,
-        noise1: (0x67452301 + v * 0x11111111) >>> 0,
-        noise2: (0xefcdab89 - v * 0x01010101) >>> 0,
+        modSource: (v + VOICE_COUNT - 1) % VOICE_COUNT,
+        lfsr: LFSR_SEED,
+        noise8: 0,
       });
       this.seqs.push(emptySequencer());
     }
@@ -105,6 +126,12 @@ export class MiaEngine {
     this.masterRegister = value & 255;
     this.enqueue(1, this.masterRegister);
   }
+  /** A program's write to the filter block ($12050 + `field`). */
+  writeFilter(field: number, value: number): void {
+    value &= 255;
+    this.filterRegs[field] = value;
+    this.enqueue(FILTER_LOC + field, value);
+  }
   private queue: number[] = [];
   private overflow = false;
   private enqueue(loc: number, value: number): void {
@@ -116,6 +143,8 @@ export class MiaEngine {
     if (this.overflow) {
       this.master = this.masterRegister;
       for (let v = 0; v < VOICE_COUNT; v++) this.sync(v);
+      for (const field of [FILTER.CUTOFF_L, FILTER.RESONANCE, FILTER.MODE, FILTER.ROUTE])
+        this.applyFilter(field, this.filterRegs[field]);
       this.queue = [];
       this.overflow = false;
       return;
@@ -124,8 +153,8 @@ export class MiaEngine {
       const loc = this.queue.shift()!,
         value = this.queue.shift()!;
       if (loc === 1) this.master = value;
-      else if (loc >= 16 && loc < 16 + 16 * VOICE_COUNT)
-        this.apply((loc - 16) >> 4, (loc - 16) & 15, value);
+      else if (loc >= FILTER_LOC) this.applyFilter(loc - FILTER_LOC, value);
+      else if (loc >= 16) this.apply((loc - 16) >> 4, (loc - 16) & 15, value);
     }
   }
   // audio_sync_voice_registers.
@@ -138,6 +167,7 @@ export class MiaEngine {
       REG.ATTACK_DECAY,
       REG.SUSTAIN_RELEASE,
       REG.WAVEFORM,
+      REG.MOD_SOURCE,
       REG.PAN,
       REG.CONTROL,
     ])
@@ -170,7 +200,10 @@ export class MiaEngine {
         s.release = value & 15;
         break;
       case REG.WAVEFORM:
-        s.wave = value & 15;
+        s.wave = value;
+        break;
+      case REG.MOD_SOURCE:
+        s.modSource = value & (VOICE_COUNT - 1);
         break;
       case REG.PAN: {
         const pan = Math.max(PAN_MIN, Math.min(PAN_MAX, (value << 24) >> 24));
@@ -181,7 +214,10 @@ export class MiaEngine {
       case REG.CONTROL: {
         const was = s.control & CONTROL_GATE,
           now = value & CONTROL_GATE;
-        if (value & CONTROL_RESET_PHASE) s.phase = 0;
+        if (value & CONTROL_RESET_PHASE) {
+          s.phase = 0;
+          s.lfsr = LFSR_SEED;
+        }
         if (!was && now) {
           s.adsr = ATTACK;
           s.vol = 0;
@@ -189,6 +225,27 @@ export class MiaEngine {
         s.control = value;
         break;
       }
+    }
+  }
+  /** Applies a filter register (audio_apply_register's filter block); the cutoff reads both bytes from RAM. */
+  private applyFilter(field: number, value: number): void {
+    const f = this.filter;
+    switch (field) {
+      case FILTER.CUTOFF_L:
+      case FILTER.CUTOFF_H:
+        f.cutoff = this.filterRegs[FILTER.CUTOFF_L] | (this.filterRegs[FILTER.CUTOFF_H] << 8);
+        filterUpdate(f);
+        break;
+      case FILTER.RESONANCE:
+        f.resonance = value;
+        filterUpdate(f);
+        break;
+      case FILTER.MODE:
+        f.mode = value;
+        break;
+      case FILTER.ROUTE:
+        f.route = value;
+        break;
     }
   }
 
@@ -262,18 +319,47 @@ export class MiaEngine {
       if (this.queue.length || this.overflow) this.drain();
       for (let v = 0; v < VOICE_COUNT; v++) this.step(v);
       for (let v = 0; v < VOICE_COUNT; v++) envelopeStep(voices[v]);
-      const gain = (this.master & 15) * 17;
+      const gain = (this.master & 15) * 17,
+        f = this.filter;
       for (let k = 0; k < OUTPUT_PER_TICK; k++) {
-        let l = 0,
-          r = 0;
+        // The oscillators step together, so SYNC and RING see their source's
+        // same sample: every phase moves on (the noise clocks 16 times a
+        // cycle), then hard sync restarts phases, then the waveforms are
+        // read.
+        let rising = 0;
+        for (let v = 0; v < VOICE_COUNT; v++) {
+          const s = voices[v],
+            was = s.phase,
+            now = (was + s.inc) >>> 0;
+          s.phase = now;
+          rising |= ((now & ~was) >>> 31) << v;
+          if ((s.wave & WAVE_NOISE) !== 0 && (now ^ was) >>> 28 !== 0) clockLfsr(s);
+        }
         for (let v = 0; v < VOICE_COUNT; v++) {
           const s = voices[v];
-          let x = next(s);
+          if ((s.control & CONTROL_SYNC) !== 0 && (rising & (1 << s.modSource)) !== 0) s.phase = 0;
+        }
+        let l = 0,
+          r = 0,
+          fl = 0,
+          fr = 0;
+        for (let v = 0; v < VOICE_COUNT; v++) {
+          const s = voices[v];
+          let x = sample(s, voices[s.modSource].phase);
           x = (x * (s.vol >>> 16)) >> 8;
           x = (x * s.volume) >> 8;
-          l += (x * s.panL) >> 7;
-          r += (x * s.panR) >> 7;
+          if (f.route & (1 << v)) {
+            fl += (x * s.panL) >> 7;
+            fr += (x * s.panR) >> 7;
+          } else {
+            l += (x * s.panL) >> 7;
+            r += (x * s.panR) >> 7;
+          }
         }
+        if (f.route) {
+          l += filterRun(f, fl, false);
+          r += filterRun(f, fr, true);
+        } else f.s1l = f.s2l = f.s1r = f.s2r = 0;
         l = (l * gain) >> 8;
         r = (r * gain) >> 8;
         const at = (offset + n) * OUTPUT_PER_TICK + k;
@@ -286,8 +372,10 @@ export class MiaEngine {
   private each(mask: number, fn: (s: Sequencer, voice: number) => void): void {
     for (let v = 0; v < VOICE_COUNT; v++) if (mask & (1 << v)) fn(this.seqs[v], v);
   }
+  /** The sequencer plays the gate (and restarts the phase with it); SYNC and RING stay as the program set them. */
   private gate(voice: number, on: boolean): void {
-    this.apply(voice, REG.CONTROL, on ? CONTROL_GATE | CONTROL_RESET_PHASE : 0);
+    const keep = this.voices[voice].control & (CONTROL_SYNC | CONTROL_RING);
+    this.apply(voice, REG.CONTROL, keep | (on ? CONTROL_GATE | CONTROL_RESET_PHASE : 0));
   }
   private finish(voice: number): void {
     const s = this.seqs[voice];
@@ -326,7 +414,32 @@ export class MiaEngine {
       case OP.SET_PULSE:
         this.apply(voice, REG.PULSE_WIDTH, b[at + 1]);
         break;
+      case OP.SET_MOD: {
+        const flags = b[at + 1],
+          bit = 1 << voice,
+          route = this.filterRegs[FILTER.ROUTE];
+        this.apply(voice, REG.MOD_SOURCE, b[at + 2] & 3);
+        // The gate stays as it is, and without RESET_PHASE nothing restarts.
+        this.apply(
+          voice,
+          REG.CONTROL,
+          (this.voices[voice].control & CONTROL_GATE) | (flags & (CONTROL_SYNC | CONTROL_RING)),
+        );
+        this.seqFilter(FILTER.ROUTE, flags & SEQ_MOD_FILTER ? route | bit : route & ~bit);
+        break;
+      }
+      case OP.SET_FILTER:
+        this.seqFilter(FILTER.CUTOFF_L, b[at + 1]);
+        this.seqFilter(FILTER.CUTOFF_H, b[at + 2]);
+        this.seqFilter(FILTER.RESONANCE, b[at + 3]);
+        this.seqFilter(FILTER.MODE, b[at + 4]);
+        break;
     }
+  }
+  /** A track's write to the filter block (audio_seq_write_filter): mirrored, then applied. */
+  private seqFilter(field: number, value: number): void {
+    this.filterRegs[field] = value;
+    this.applyFilter(field, value);
   }
   /**
    * Starts the event at the cursor (audio_seq_apply_timed): a NOTE starts a

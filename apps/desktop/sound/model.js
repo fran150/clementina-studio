@@ -18,10 +18,20 @@ export const LANES = [
   { key: 'freq', label: 'Pitch', color: '#ffb000' },
   { key: 'volume', label: 'Volume', color: '#7bd88f', height: 72 },
   { key: 'pulse', label: 'Pulse width', color: '#6fb7ff', height: 60 },
-  { key: 'wave', label: 'Wave', color: '#ff6fae', height: 75 },
+  { key: 'wave', label: 'Wave', color: '#ff6fae', height: 65 },
   { key: 'gate', label: 'Gate', color: '#a48bff', height: 22 },
 ];
-export const WAVE_SHORT = ['Sine', 'Pulse', 'Saw', 'Tri', 'Noise'];
+/**
+ * The wave lane's rows, top to bottom, and the WAVEFORM bit each paints. A
+ * frame can stack them to combine its waveforms.
+ */
+export const WAVE_ROWS = [
+  { label: 'Sine', value: 0x08 },
+  { label: 'Tri', value: 0x10 },
+  { label: 'Saw', value: 0x20 },
+  { label: 'Pulse', value: 0x40 },
+  { label: 'Noise', value: 0x80 },
+];
 /** The tools, in rail order, with the letter that picks each. */
 export const TOOLS = [
   {

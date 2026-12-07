@@ -131,12 +131,20 @@ const tools = {
         palette: palette(),
         // Every other asset, by kind; read_asset reads one, list_assets lists them all.
         otherAssets: (() => {
-          const all = listAssets(Object.fromEntries(Object.entries(projectParts).map(([n, part]) => [n, part.get()])));
+          const all = listAssets(
+            Object.fromEntries(Object.entries(projectParts).map(([n, part]) => [n, part.get()])),
+          );
           return Object.fromEntries(
-            ['palette', 'paletteConfig', 'background', 'overlay', 'stamp', 'instrument', 'sound', 'song'].map((k) => [
-              k,
-              all[k].map((a) => a.name),
-            ]),
+            [
+              'palette',
+              'paletteConfig',
+              'background',
+              'overlay',
+              'stamp',
+              'instrument',
+              'sound',
+              'song',
+            ].map((k) => [k, all[k].map((a) => a.name)]),
           );
         })(),
         limits: {

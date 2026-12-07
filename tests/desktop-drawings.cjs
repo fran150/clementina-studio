@@ -1,0 +1,51 @@
+// The Drawings editor's Tiles panel: choosing a tile bank, and frames in
+// blocks of tiles, with the first tile Studio picks past the bank's other
+// blocks and one the developer types. Run with `npm run test:desktop:drawings`.
+const assert = require('node:assert/strict');
+const { suite } = require('./harness/electron.cjs');
+
+suite('drawings', {}, async ({ run }) => {
+  const change = (id, value) =>
+    run(
+      `const e=$('${id}');${typeof value === 'boolean' ? `e.checked=${value}` : `e.value='${value}'`};e.dispatchEvent(new Event('change'));`,
+    );
+  await run(`showView('drawings');$('dwNew').click();`);
+  assert.equal(
+    await run(`return $('dwBlockOn').disabled;`),
+    true,
+    'a drawing packed nowhere has no blocks to put its frames in',
+  );
+  await change('dwTileset', '+new');
+  assert.equal(await run(`return $('dwBlockOn').disabled;`), false);
+  assert.equal(await run(`return $('dwBlockBody').hidden;`), true);
+
+  // Frames in blocks: the first from tile 1, in a run of its cells.
+  await run(`drawings[0].frames[0].pixels[0]=1;`);
+  await change('dwBlockOn', true);
+  assert.equal(await run(`return drawings[0].tileBlock;`), 1);
+  assert.equal(await run(`return $('dwBlockBody').hidden;`), false);
+  assert.match(
+    await run(`return $('dwBankNote').textContent;`),
+    /This one's frames are tiles 1 to 6, 6 a frame\./,
+  );
+  await change('dwBlockFrom', '10');
+  assert.equal(await run(`return drawings[0].tileBlock;`), 10);
+  assert.equal(
+    await run(
+      `const r=packResults.get(drawings[0].tileset);return r.placements[drawings[0].id][0][0].tile;`,
+    ),
+    10,
+  );
+
+  // A second drawing in the bank starts past the first's block.
+  await run(`$('dwNew').click();`);
+  await change('dwTileset', await run(`return drawings[0].tileset;`));
+  await change('dwBlockOn', true);
+  assert.equal(await run(`return drawings[1].tileBlock;`), 16);
+
+  // Overlapping blocks are refused, and say why.
+  await change('dwBlockFrom', '12');
+  assert.match(await run(`return $('dwBankNote').textContent;`), /overlap/);
+  await change('dwBlockOn', false);
+  assert.equal(await run(`return drawings[1].tileBlock;`), undefined);
+});

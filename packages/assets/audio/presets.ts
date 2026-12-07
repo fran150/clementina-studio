@@ -1,5 +1,14 @@
 // Generated sound effects: sfxr-style presets that make a sound from a seed.
-import { Sound, SoundFrame, WAVE_NOISE, WAVE_PULSE, WAVE_SAW, hzToFrequency } from './model.js';
+import {
+  Sound,
+  SoundFrame,
+  WAVE_NOISE,
+  WAVE_PULSE,
+  WAVE_SAW,
+  WAVE_SINE,
+  WAVE_TRIANGLE,
+  hzToFrequency,
+} from './model.js';
 
 export const SOUND_PRESETS = [
   'blip',
@@ -23,6 +32,17 @@ export const SOUND_PRESET_NAMES: Record<SoundPreset, string> = {
   random: 'Random',
 };
 
+/** What the random preset picks from: every waveform, and a few combinations. */
+const RANDOM_WAVES = [
+  WAVE_SINE,
+  WAVE_TRIANGLE,
+  WAVE_SAW,
+  WAVE_PULSE,
+  WAVE_NOISE,
+  WAVE_TRIANGLE | WAVE_SAW,
+  WAVE_SAW | WAVE_PULSE,
+];
+
 /** A seeded generator, so the same preset and seed make the same sound. */
 function random(seed: number): () => number {
   let a = seed >>> 0;
@@ -38,7 +58,8 @@ function random(seed: number): () => number {
  * The kinds of sound a game asks for most, sfxr-style: each seed is a
  * different take on the same idea. Everything is written as frames — pitch
  * sweeps, arpeggios, volume and pulse-width moves — the way a driver would
- * write them.
+ * write them. Noise takes 16 values a cycle, so explosions and hits keep
+ * their hiss.
  */
 export function generateSound(preset: SoundPreset, seed: number): Omit<Sound, 'id' | 'name'> {
   const r = random(seed),
@@ -110,8 +131,9 @@ export function generateSound(preset: SoundPreset, seed: number): Omit<Sound, 'i
       return { attack: 0, decay: 4, sustain: 9, release: 2, pan: 0, frames };
     }
     case 'explosion': {
-      const from = pick(1200, 2600),
-        to = pick(50, 140),
+      // Noise takes 16 values a cycle: from a hiss down to a rumble.
+      const from = pick(300, 650),
+        to = pick(12, 35),
         n = int(30, 48);
       add(n, (i, t) => ({
         freq: sweep(from, to, t ** 0.6),
@@ -157,7 +179,7 @@ export function generateSound(preset: SoundPreset, seed: number): Omit<Sound, 'i
       return { attack: 0, decay: 0, sustain: 15, release: 4, pan: 0, frames };
     }
     default: {
-      const wave = int(0, 4),
+      const wave = RANDOM_WAVES[int(0, RANDOM_WAVES.length - 1)],
         from = pick(80, 2400),
         to = from * 2 ** pick(-3, 2),
         n = int(6, 40),

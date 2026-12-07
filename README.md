@@ -198,8 +198,15 @@ Which drawings share a bank is the developer's call, since what is on screen
 together comes from the banks loaded together. A cell that matches a tile
 already packed reuses it; tile 0 stays blank. Each frame remembers the tile
 every cell packed to (`tiles` in the drawing file), so an edited cell keeps
-its number, even when its new pixels match another tile, and the shapes, maps
-and stamps using it show the change. To pack after editing drawing files
+its number and the way round it was stored, even when its new pixels match
+another tile, and the shapes, maps and stamps using it show the change.
+
+A drawing can keep its **frames in blocks of tiles** (its Tiles panel, with a
+first tile): frame f's cells, every one on the tile lines in reading order,
+blank or repeated, are one run of tiles after the frames before it, and no
+other cell shares them (`tileBlock` in the drawing file). It is for a game
+that copies a frame's tiles into place in one piece, such as frames kept in
+MIA RAM and copied into a bank as they are needed. To pack after editing drawing files
 outside Studio (an agent, a script, a merge), run
 `npm run pack-drawings -- <project folder>`; `--check` only reports whether
 the banks are up to date.
@@ -263,19 +270,24 @@ generated blip, coin, jump, laser, explosion, hit or power-up.
 a length and a loop, played by the chip's background sequencer at no cost to
 the 6502. A voice plays one note at a time, and a voice without notes stays
 free for sound effects. Notes play instruments — waveform, pulse width,
-envelope and volume — and can slide legato from the note before. The Song
-panel shows how many bytes of sequencer data each voice compiles to.
+envelope and volume, sync and ring modulation from the previous voice, the
+song's filter, and start frames that make drums — and can slide legato from
+the note before. The Song panel holds the filter and shows how many bytes of
+sequencer data each voice compiles to.
 
 Both preview on a port of MIA's `audio.c` that plays sample for sample what
 the firmware does. **[docs/audio.md](docs/audio.md)** is the reference: the
-hardware, why sound effects and music are separate editors, what a song
-compiles to, and three things found in the firmware and ROM along the way.
+hardware, why sound effects and music are separate editors, and what a song
+compiles to.
 
 **Builder.** Include assets, and give each a default slot: a named place in
 MIA RAM or in a CPU bank's `$8000–$BFFF` window. Assets sharing a slot are
 alternatives, such as two levels' maps; a game's call can load anything
 anywhere else. The map shows the built-in slots (palettes, `chr0`–`chr7`, the
 overlay), your MIA RAM slots and the CPU banks, each with how full it is.
+**Import data…** adds a data asset from a file: bytes the game loads as they
+are, such as levels; its properties show a hex dump, and replace, rename and
+delete it.
 Open `clementina.yaml` with **Open project**, or choose an existing assembly
 project folder in Builder. Studio loads its portable assets into the editors;
 **Save project** writes them back to their original paths and keeps the
@@ -561,6 +573,10 @@ Run `npm run test:desktop:builder` for the Builder: including assets, new,
 copied and pasted slots with undo, dragging an asset onto a slot, the
 shortcut sheet, a build through stand-in IPC handlers that call the SDK (it
 needs cc65 on PATH), and the layout at 1024 pixels.
+
+Run `npm run test:desktop:drawings` for the Drawings editor's Tiles panel:
+choosing a tile bank, and frames in blocks of tiles, where they start and
+when two overlap.
 
 Run `npm run test:ui` for every Electron renderer suite, or `npm run test:all`
 for unit tests plus UI tests. The workflow suite starts with an empty project and

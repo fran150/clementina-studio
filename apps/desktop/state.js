@@ -54,6 +54,8 @@ export let currentView = 'tiles',
 export let instruments = [],
   sounds = [],
   songs = [];
+// Bytes a game loads as they are (levels, tables): {id, name, bytes}, base64.
+export let data = [];
 export let shapeIndex = 0,
   animationIndex = 0,
   frameIndex = 0,
@@ -82,6 +84,7 @@ export const setShapes = (v) => (shapes = v);
 export const setAnimations = (v) => (animations = v);
 export const setSounds = (v) => (sounds = v);
 export const setSongs = (v) => (songs = v);
+export const setData = (v) => (data = v);
 export const setDrawings = (v) => (drawings = v);
 export const setReferenceImages = (v) => (referenceImages = v);
 
@@ -178,6 +181,7 @@ export function clearProject() {
   instruments = [];
   sounds = [];
   songs = [];
+  data = [];
   builderSettings = emptyBuilderSettings();
   playing = false;
 }
@@ -204,9 +208,13 @@ export function syncPackedTilesets() {
       t.bpp = 3;
       t.chr = result.tileset.chr;
       t.tilePaletteBanks = result.tileset.tilePaletteBanks;
-      // Each frame remembers its cells' tiles, so an edit keeps their numbers.
+      // Each frame remembers its cells' tiles, so an edit keeps their numbers;
+      // a block's numbers follow from its frames' order.
       for (const d of list)
-        d.frames.forEach((f, i) => (f.tiles = frameTiles(result.placements[d.id][i])));
+        d.frames.forEach((f, i) => {
+          if (d.tileBlock) delete f.tiles;
+          else f.tiles = frameTiles(result.placements[d.id][i]);
+        });
     }
     packResults.set(t.id, result);
   }
@@ -230,7 +238,13 @@ function syncDrawnSprites() {
   spriteProblems.clear();
   for (const [id, list] of Object.entries(made.problems)) spriteProblems.set(id, list);
   // A drawing that can't make its sprite keeps the shapes it made last time.
-  const keep = (list) => list.filter((a) => isDrawn(a) && made.problems[drawnFrom(a, drawings)?.id] && !made.shapes.concat(made.animations).some((m) => m.id === a.id));
+  const keep = (list) =>
+    list.filter(
+      (a) =>
+        isDrawn(a) &&
+        made.problems[drawnFrom(a, drawings)?.id] &&
+        !made.shapes.concat(made.animations).some((m) => m.id === a.id),
+    );
   shapes = withDrawn(shapes, [...made.shapes, ...keep(shapes)]);
   animations = withDrawn(animations, [...made.animations, ...keep(animations)]);
 }
@@ -259,6 +273,7 @@ export function studioProject() {
     instruments: structuredClone(instruments),
     sounds: structuredClone(sounds),
     songs: structuredClone(songs),
+    data: structuredClone(data),
   };
 }
 /** Replaces the project with a copy of one read from disk or recovery. */
@@ -279,6 +294,7 @@ export function loadProject(p) {
   instruments = structuredClone(p.instruments ?? []);
   sounds = structuredClone(p.sounds ?? []);
   songs = structuredClone(p.songs ?? []);
+  data = structuredClone(p.data ?? []);
   shapeIndex = 0;
   animationIndex = 0;
   frameIndex = 0;
@@ -374,6 +390,12 @@ export const projectParts = {
     get: () => songs,
     set: (v) => {
       songs = v;
+    },
+  },
+  data: {
+    get: () => data,
+    set: (v) => {
+      data = v;
     },
   },
 };

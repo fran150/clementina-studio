@@ -3,7 +3,7 @@
 // Space, or the middle button) scrolls, and right-click opens the menu.
 // Right-click and the eraser write ZERO, the register's 0, the way a
 // painting tool's right button paints color 0 elsewhere.
-import { ZERO } from '../domain/sounds.js';
+import { ZERO, paintWave } from '../domain/sounds.js';
 import { markDirty } from '../status.js';
 import { StudioShell } from '../studio-shell.js';
 import {
@@ -23,15 +23,21 @@ import { draw, sync } from './view.js';
 
 /** Whether the active tool paints values. */
 const painting = () => ['pencil', 'line', 'eraser'].includes(sf.tool);
-/** Writes `value` into lane `lane` at frame `f`. */
-function paint(lane, f, value) {
+/**
+ * Writes `value` into lane `lane` at frame `f`. In the wave lane, `value` is
+ * the row's waveform, which paintWave combines with the frame's.
+ */
+function paint(lane, f, value, erase = false) {
   const fr = frames()[f];
-  if (fr) fr[lane.key] = value;
+  if (!fr) return;
+  fr[lane.key] = lane.key === 'wave' ? paintWave(fr.wave, value, erase) : value;
 }
 /** Continues a paint stroke to a pointer, filling every frame it skipped. */
 function strokeTo(clientX, clientY) {
-  const f = frameAt(clientX, false),
-    value = sf.drag.erase ? ZERO[sf.drag.lane.key] : valueAt(sf.drag.lane, clientY);
+  const key = sf.drag.lane.key,
+    f = frameAt(clientX, false),
+    // Erasing the wave lane works row by row, so it needs the row too.
+    value = sf.drag.erase && key !== 'wave' ? ZERO[key] : valueAt(sf.drag.lane, clientY);
   const from = sf.drag.last ?? { f, value },
     steps = Math.abs(f - from.f);
   for (let i = 0; i <= steps; i++) {
@@ -40,7 +46,8 @@ function strokeTo(clientX, clientY) {
       paint(
         sf.drag.lane,
         at,
-        steps ? between(sf.drag.lane.key, from.value, value, i / steps) : value,
+        steps ? between(key, from.value, value, i / steps) : value,
+        sf.drag.erase,
       );
   }
   sf.drag.last = { f, value };

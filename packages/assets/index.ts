@@ -119,6 +119,7 @@ export function encodeProject(p: StudioProject): string {
       instruments: p.instruments ?? [],
       sounds: p.sounds ?? [],
       songs: p.songs ?? [],
+      ...(p.data?.length ? { data: p.data } : {}),
       ...(p.guides?.length ? { guides: p.guides } : {}),
       ...(p.drawings?.length ? { drawings: p.drawings } : {}),
       ...(p.referenceImages?.length ? { referenceImages: p.referenceImages } : {}),

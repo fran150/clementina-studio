@@ -8,7 +8,7 @@ import { $ } from '../dom.js';
 import { instruments, songs } from '../state.js';
 import { markDirty, setStatus } from '../status.js';
 import { StudioShell } from '../studio-shell.js';
-import { checkpoint, edit, instrument, mu } from './model.js';
+import { A, checkpoint, edit, instrument, mu } from './model.js';
 import { selected } from './notes.js';
 import { hear, replay } from './playback.js';
 
@@ -27,15 +27,141 @@ function sample() {
   if (i) hear(60, i.id);
 }
 
+/**
+ * The waveform checkboxes, one per WAVEFORM bit: checking several combines
+ * them. They come from the audio module, once it has loaded.
+ */
+function waveChoices() {
+  const a = A();
+  if (!a || $('muWave').children.length) return;
+  $('muWave').replaceChildren(
+    ...a.WAVES.map(([bit, name]) => {
+      const box = document.createElement('input'),
+        label = document.createElement('label');
+      box.type = 'checkbox';
+      box.value = String(bit);
+      box.onchange = () => {
+        const i = instrument();
+        if (!i) return;
+        edit('Change the waveform', () => (i.wave = box.checked ? i.wave | bit : i.wave & ~bit), [
+          'instruments',
+        ]);
+        sample();
+      };
+      label.append(box, name);
+      return label;
+    }),
+  );
+  renderInstrumentProps();
+}
+
+// A relative start frame turned fixed plays the note it would play on C4.
+const FIXED_FROM = 48;
+const MOD_NAMES = { sync: 'sync', ring: 'ring modulation', filter: 'the filter' };
+
+/** Changes start frame `k` of the open instrument as one undoable edit. */
+function editFrame(label, k, fn) {
+  const i = instrument();
+  if (!i?.frames?.[k]) return;
+  edit(label, () => fn(i.frames[k], i), ['instruments']);
+  sample();
+}
+/** One start frame's row: its waveform, its pitch, whether it is fixed, and remove. */
+function frameRow(frame, k) {
+  const a = A(),
+    row = document.createElement('div'),
+    no = document.createElement('span'),
+    wave = document.createElement('select'),
+    pitch = document.createElement('input'),
+    fixed = document.createElement('input'),
+    fixedLabel = document.createElement('label'),
+    out = document.createElement('output'),
+    remove = document.createElement('button');
+  row.className = 'muFrame';
+  no.textContent = String(k + 1);
+  const choices = a.WAVES.map(([bit, name]) => ({ bit, name: /** @type {string} */ (name) }));
+  if (!choices.some((c) => c.bit === frame.wave))
+    choices.push({ bit: frame.wave, name: a.waveName(frame.wave) });
+  wave.replaceChildren(...choices.map((c) => new Option(c.name, String(c.bit))));
+  wave.value = String(frame.wave);
+  wave.setAttribute('aria-label', `Frame ${k + 1} waveform`);
+  wave.onchange = () => editFrame('Change a start frame', k, (f) => (f.wave = Number(wave.value)));
+  pitch.type = 'number';
+  pitch.min = frame.fixed ? '0' : '-95';
+  pitch.max = '95';
+  pitch.value = String(frame.pitch);
+  pitch.setAttribute(
+    'aria-label',
+    frame.fixed ? `Frame ${k + 1} note` : `Frame ${k + 1} semitones from the note`,
+  );
+  pitch.onchange = () => {
+    const n = Number(pitch.value);
+    if (!Number.isInteger(n) || n < Number(pitch.min) || n > 95) {
+      setStatus(
+        frame.fixed
+          ? 'A fixed frame plays a note, 0 to 95.'
+          : 'A frame is -95 to 95 semitones from the note.',
+      );
+      renderInstrumentProps();
+      return;
+    }
+    editFrame('Change a start frame', k, (f) => (f.pitch = n));
+  };
+  fixed.type = 'checkbox';
+  fixed.checked = !!frame.fixed;
+  fixed.onchange = () =>
+    editFrame(fixed.checked ? 'Fix a start frame' : 'Make a start frame relative', k, (f) => {
+      if (fixed.checked) {
+        f.fixed = true;
+        f.pitch = Math.min(95, Math.max(0, FIXED_FROM + f.pitch));
+      } else {
+        delete f.fixed;
+        f.pitch -= FIXED_FROM;
+      }
+    });
+  fixedLabel.title = 'Play a note of its own instead of one relative to the note';
+  fixedLabel.append(fixed, 'Fixed');
+  out.textContent = frame.fixed
+    ? a.noteName(frame.pitch)
+    : frame.pitch > 0
+      ? `+${frame.pitch}`
+      : String(frame.pitch);
+  remove.type = 'button';
+  remove.textContent = '×';
+  remove.setAttribute('aria-label', `Remove frame ${k + 1}`);
+  remove.onclick = () =>
+    editFrame('Remove a start frame', k, (f, i) => {
+      i.frames.splice(k, 1);
+      if (!i.frames.length) delete i.frames;
+    });
+  row.append(no, wave, pitch, fixedLabel, out, remove);
+  return row;
+}
+
 /** Fills the waveform choices and wires the instrument's settings. */
 export function instrumentProps() {
-  $('muWave').replaceChildren(
-    ...['Sine', 'Pulse', 'Saw', 'Triangle', 'Noise'].map((name, i) => new Option(name, String(i))),
-  );
-  $('muWave').onchange = () => {
+  waveChoices();
+  document.addEventListener('miaaudioready', waveChoices);
+  for (const box of $('muMod').querySelectorAll('input'))
+    box.onchange = () => {
+      const i = instrument();
+      if (!i) return;
+      edit(
+        `${box.checked ? 'Turn on' : 'Turn off'} ${MOD_NAMES[box.value]}`,
+        () => (box.checked ? (i[box.value] = true) : delete i[box.value]),
+        ['instruments'],
+      );
+      sample();
+    };
+  $('muFrameAdd').onclick = () => {
     const i = instrument();
-    if (!i) return;
-    edit('Change the waveform', () => (i.wave = Number($('muWave').value)), ['instruments']);
+    if (!i || (i.frames?.length ?? 0) >= A().MAX_INSTRUMENT_FRAMES) return;
+    // A first frame is a noise click, the start of a drum.
+    edit(
+      'Add a start frame',
+      () => (i.frames ??= []).push({ wave: i.frames.length ? i.wave : A().WAVE_NOISE, pitch: 0 }),
+      ['instruments'],
+    );
     sample();
   };
   StudioAudio.bindRange($('muPulse'), (value, first) =>
@@ -68,7 +194,6 @@ export function renderInstrumentProps() {
     ? `${i.name} — used by ${songs.reduce((n, s) => n + s.voices.reduce((m, v) => m + v.notes.filter((x) => x.instrumentId === i.id).length, 0), 0)} notes`
     : 'No instruments yet.';
   for (const id of [
-    'muWave',
     'muPulse',
     'muVolume',
     'muEnv_attack',
@@ -77,14 +202,30 @@ export function renderInstrumentProps() {
     'muEnv_release',
   ])
     $(id).disabled = !i;
+  for (const box of $('muWave').querySelectorAll('input')) {
+    box.disabled = !i;
+    box.checked = !!i && (i.wave & Number(box.value)) !== 0;
+  }
+  for (const box of $('muMod').querySelectorAll('input')) {
+    box.disabled = !i;
+    box.checked = !!i?.[box.value];
+  }
+  const a = A(),
+    frames = i?.frames ?? [];
+  $('muFrameAdd').disabled = !i || !a || frames.length >= a.MAX_INSTRUMENT_FRAMES;
+  // Rebuilt unless a frame's field is being edited.
+  if (a && !$('muFrames').contains(document.activeElement))
+    $('muFrames').replaceChildren(...frames.map(frameRow));
   if (!i) return;
-  if (document.activeElement !== $('muWave')) $('muWave').value = i.wave;
   for (const key of ['pulse', 'volume']) {
     const input = $(key === 'pulse' ? 'muPulse' : 'muVolume');
     if (document.activeElement !== input) input.value = i[key];
   }
-  $('muPulseOut').textContent = i.wave === 1 ? `${Math.round(i.pulse / 2.56)}%` : 'pulse only';
-  $('muPulse').disabled = i.wave !== 1;
+  const pulse = a ? a.usesPulse(i.wave) : (i.wave & 0x40) !== 0;
+  $('muPulseOut').textContent = pulse
+    ? `${Math.round((a ? a.pulseDuty(i.pulse) : (256 - i.pulse) / 256) * 100)}%`
+    : 'pulse only';
+  $('muPulse').disabled = !pulse;
   $('muVolumeOut').textContent = i.volume;
   StudioAudio.syncEnvelope('muEnv_', i);
   StudioAudio.drawEnvelope($('muEnvelope'), i, 250);
@@ -106,7 +247,7 @@ export function instrumentLibrary() {
     render: () => mu.render(),
     maxLength: 32,
     content: (row, x) => {
-      row.textContent = `${x.name} · ${['Sine', 'Pulse', 'Saw', 'Triangle', 'Noise'][x.wave]}`;
+      row.textContent = `${x.name} · ${A()?.waveName(x.wave) ?? ''}`;
     },
     buttons: {
       rail: $('muInstrumentActions'),
@@ -119,7 +260,7 @@ export function instrumentLibrary() {
         instruments.push({
           id: newId(),
           name: freshName(instruments, 'Instrument'),
-          wave: 1,
+          wave: 0x40,
           pulse: 128,
           attack: 0,
           decay: 6,
