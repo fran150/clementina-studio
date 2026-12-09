@@ -162,8 +162,17 @@ export interface Song {
   beatsPerBar: number;
   length: number;
   loopStart?: number;
-  /** The filter its filtered instruments go through: cutoff in Hz, resonance 0-255, MODE bits. */
-  filter?: { cutoff: number; resonance: number; mode: number };
+  /**
+   * The filter its filtered instruments go through: cutoff in Hz, resonance
+   * 0-255, MODE bits, and the cutoff lane: `sweep` points in step order, the
+   * cutoff gliding from one to the next.
+   */
+  filter?: {
+    cutoff: number;
+    resonance: number;
+    mode: number;
+    sweep?: Array<{ step: number; cutoff: number }>;
+  };
   voices: SongVoice[];
 }
 /** One 60 Hz frame of a sound effect: what the driver writes to its voice that frame. */

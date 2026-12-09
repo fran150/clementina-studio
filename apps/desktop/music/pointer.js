@@ -1,14 +1,46 @@
 // Pointer input on the piano roll: the ruler moves the cursor, the keyboard
 // auditions, the pencil adds, sizes, moves and resizes notes, Select boxes
 // them, the eraser (or right button) removes them, Pan (or Space, or the
-// middle button) scrolls, and right-click opens the menus.
+// middle button) scrolls, and right-click opens the menus. In the cutoff
+// lane under the roll a click adds a point, a drag moves one, and the eraser
+// or the right button removes one.
 import { StudioAudio } from '../audio-shared.js';
 import { clamp } from '../domain/geometry.js';
-import { NOTES, clampPitch, noteSpan as span, settle } from '../domain/songs.js';
+import {
+  NOTES,
+  clampPitch,
+  noteSpan as span,
+  settle,
+  withCutoffPoint,
+  withSweep,
+} from '../domain/songs.js';
 import { markDirty, setStatus } from '../status.js';
 import { StudioShell } from '../studio-shell.js';
-import { clampScroll, canvas, noteAt, pitchAt, point, stepAt, stepW, stepX } from './geometry.js';
-import { KEYS_W, ROW_H, RULER_H, checkpoint, edit, instrument, mu, notes, song } from './model.js';
+import {
+  clampScroll,
+  canvas,
+  cutoffAtY,
+  laneTop,
+  lanePointAt,
+  noteAt,
+  pitchAt,
+  point,
+  stepAt,
+  stepW,
+  stepX,
+} from './geometry.js';
+import {
+  KEYS_W,
+  ROW_H,
+  RULER_H,
+  checkpoint,
+  edit,
+  instrument,
+  mu,
+  notes,
+  song,
+  songFilter,
+} from './model.js';
 import {
   copyNotes,
   cutNotes,
@@ -28,6 +60,61 @@ import { draw, syncPosition } from './view.js';
 
 /** Whether the active tool adds or removes notes. */
 const painting = () => mu.tool === 'pencil' || mu.tool === 'eraser';
+/** The step nearest canvas x, inside the song. */
+const stepNear = (x) => clamp(Math.round(stepAt(x)), 0, song().length - 1);
+/** Sets the song's cutoff lane, giving the song a filter of its own if it had none. */
+function setSweep(s, sweep) {
+  s.filter = withSweep(songFilter(s), sweep);
+}
+/** A press in the cutoff lane: the eraser or right button removes a point; otherwise a point is added or grabbed. */
+function lanePress(e, at) {
+  const s = song(),
+    hit = lanePointAt(at.x, at.y),
+    sweep = songFilter(s).sweep ?? [];
+  if (e.button === 2 || mu.tool === 'eraser') {
+    if (hit)
+      edit('Remove a cutoff point', () =>
+        setSweep(
+          s,
+          sweep.filter((p) => p !== hit),
+        ),
+      );
+    return;
+  }
+  if (e.button !== 0 || at.x < KEYS_W) return;
+  // Grabbing a point records an undo step only once it moves (laneDrag).
+  let grabbed = hit;
+  if (!grabbed) {
+    const step = stepNear(at.x);
+    checkpoint('Add a cutoff point');
+    setSweep(s, withCutoffPoint(sweep, step, cutoffAtY(at.y)));
+    grabbed = s.filter.sweep.find((p) => p.step === step);
+    markDirty();
+  }
+  mu.drag = { kind: 'cutoff', point: grabbed, changed: !hit };
+  draw();
+}
+/** Moves the grabbed cutoff point to a canvas point, keeping off the steps of the others. */
+function laneDrag(at) {
+  const s = song(),
+    old = mu.drag.point,
+    others = (s.filter.sweep ?? []).filter((p) => p !== old),
+    step = others.some((p) => p.step === stepNear(at.x)) ? old.step : stepNear(at.x),
+    cutoff = cutoffAtY(at.y);
+  if (step === old.step && cutoff === old.cutoff) return;
+  if (!mu.drag.changed) {
+    checkpoint('Move a cutoff point');
+    mu.drag.changed = true;
+  }
+  const moved = { step, cutoff };
+  setSweep(
+    s,
+    [...others, moved].sort((a, b) => a.step - b.step),
+  );
+  mu.drag.point = moved;
+  markDirty();
+  draw();
+}
 /** Erases the note at a canvas point, as part of the eraser's drag. */
 function erase(x, y) {
   const n = noteAt(x, y);
@@ -78,6 +165,11 @@ function endDrag() {
     if (d.changed) replay();
     return;
   }
+  if (d.kind === 'cutoff') {
+    mu.render();
+    if (d.changed) replay();
+    return;
+  }
   if ((d.kind === 'move' || d.kind === 'resize') && d.moved && (d.dStep || d.dPitch || d.dLength)) {
     if (d.kind === 'resize') mu.lastLength = d.length;
     mu.selection = new Set(notes().filter((n) => d.selected.has(n)));
@@ -116,6 +208,10 @@ export function canvasPointer() {
         mu.drag = { kind: 'cursor' };
         moveCursor(at.x);
       }
+      return;
+    }
+    if (at.y >= laneTop()) {
+      lanePress(e, at);
       return;
     }
     if (at.x < KEYS_W) {
@@ -191,7 +287,24 @@ export function canvasPointer() {
     const s = song();
     if (!s) return;
     const at = point(e),
-      note = at.x >= KEYS_W && at.y >= RULER_H ? noteAt(at.x, at.y) : null;
+      lane = at.y >= laneTop();
+    if (lane && !mu.drag) {
+      const hit = lanePointAt(at.x, at.y);
+      mu.hover = { lane: true, step: stepNear(at.x), point: hit };
+      canvas.style.cursor =
+        mu.space || mu.tool === 'pan'
+          ? 'grab'
+          : hit
+            ? mu.tool === 'eraser'
+              ? 'pointer'
+              : 'move'
+            : mu.tool === 'eraser' || at.x < KEYS_W
+              ? 'default'
+              : 'crosshair';
+      draw();
+      return;
+    }
+    const note = !lane && at.x >= KEYS_W && at.y >= RULER_H ? noteAt(at.x, at.y) : null;
     mu.hover = {
       step: Math.floor(stepAt(at.x)),
       pitch: clampPitch(pitchAt(at.y)),
@@ -239,6 +352,9 @@ export function canvasPointer() {
       }
       case 'erase':
         erase(at.x, at.y);
+        return;
+      case 'cutoff':
+        laneDrag(at);
         return;
       case 'marquee': {
         mu.drag.b = at;
@@ -321,6 +437,8 @@ export function canvasPointer() {
     const s = song();
     if (!s) return;
     const at = point(e);
+    // In the cutoff lane the right button removes a point (lanePress).
+    if (at.y >= laneTop()) return;
     if (at.y < RULER_H) {
       const step = clamp(Math.round(stepAt(at.x)), 0, s.length - 1);
       StudioShell.contextMenu(e.clientX, e.clientY, [

@@ -75,7 +75,44 @@ suite(
         'builder',
       ],
     );
-    for (const view of ['shapes', 'overlays', 'sounds', 'music', 'palettes']) {
+    // The View menu lists every tab in order, Ctrl/Cmd+1–8 for the first
+    // eight and Ctrl/Cmd+9 for the last, and the tabs' tooltips name them.
+    const { Menu } = require('electron');
+    const { installAppMenu } = await import('../dist/apps/desktop/app-menu.js');
+    installAppMenu(window);
+    const viewItems = Menu.getApplicationMenu().items.find((item) => item.label === 'View').submenu
+      .items;
+    const tabItems = viewItems.slice(
+      0,
+      viewItems.findIndex((item) => item.type === 'separator'),
+    );
+    assert.deepEqual(
+      tabItems.map((item) => [item.label, item.accelerator ?? null]),
+      [
+        ['Palettes', 'CommandOrControl+1'],
+        ['Drawings', 'CommandOrControl+2'],
+        ['Tile banks', 'CommandOrControl+3'],
+        ['Shapes', 'CommandOrControl+4'],
+        ['Animations', 'CommandOrControl+5'],
+        ['Backgrounds', 'CommandOrControl+6'],
+        ['Overlays', 'CommandOrControl+7'],
+        ['Sounds', 'CommandOrControl+8'],
+        ['Music', null],
+        ['Builder', 'CommandOrControl+9'],
+      ],
+    );
+    assert.deepEqual(
+      await run(
+        `return [...document.querySelectorAll('#workflowNav [data-view]')].map(b=>b.title);`,
+      ),
+      tabItems.map((item) =>
+        item.accelerator
+          ? `${item.label} (Ctrl/Cmd+${item.accelerator.replace('CommandOrControl+', '')})`
+          : item.label,
+      ),
+      "the tabs' tooltips must name the View menu's shortcuts",
+    );
+    for (const view of ['drawings', 'shapes', 'overlays', 'sounds', 'music', 'palettes']) {
       await command('view:' + view);
       assert.equal(
         await run(`return currentView;`),

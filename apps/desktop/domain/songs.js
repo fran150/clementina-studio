@@ -123,3 +123,39 @@ export function notesAt(list, at, hasInstrument, fallback) {
     instrumentId: hasInstrument(n.instrumentId) ? n.instrumentId : fallback,
   }));
 }
+
+/**
+ * The cutoff lane. A song's filter may carry `sweep`, points {step, cutoff}
+ * in step order: the filter's own cutoff holds until the first point, the
+ * cutoff glides from each point to the next on a log scale, as a sweep is
+ * heard, and the last point holds. The SDK's compileSong plays it the same way.
+ */
+/** The lowest cutoff a glide is reckoned from: the log scale has no 0. */
+const GLIDE_FLOOR = 20;
+
+/** The cutoff in Hz at (fractional) `step`, for a filter {cutoff, sweep?}. */
+export function cutoffAt(filter, step) {
+  const points = filter.sweep ?? [];
+  const next = points.findIndex((p) => p.step > step);
+  if (next === 0 || !points.length) return filter.cutoff;
+  const from = points[next === -1 ? points.length - 1 : next - 1];
+  if (next === -1 || from.step === step) return from.cutoff;
+  const to = points[next],
+    t = (step - from.step) / (to.step - from.step),
+    low = Math.log(Math.max(from.cutoff, GLIDE_FLOOR)),
+    high = Math.log(Math.max(to.cutoff, GLIDE_FLOOR));
+  return Math.round(Math.exp(low + (high - low) * t));
+}
+
+/** The sweep with a point at `step` set to `cutoff` (replacing one there), in step order. */
+export function withCutoffPoint(sweep, step, cutoff) {
+  return [...(sweep ?? []).filter((p) => p.step !== step), { step, cutoff }].sort(
+    (a, b) => a.step - b.step,
+  );
+}
+
+/** A filter with `sweep` as its lane: no `sweep` at all once it has no points. */
+export function withSweep(filter, sweep) {
+  const { sweep: _old, ...rest } = filter;
+  return sweep.length ? { ...rest, sweep } : rest;
+}

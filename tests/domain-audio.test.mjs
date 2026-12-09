@@ -16,6 +16,7 @@ import {
 import {
   NOTES,
   clampPitch,
+  cutoffAt,
   invertedNotes,
   noteAt,
   noteSpan,
@@ -26,6 +27,8 @@ import {
   settle,
   shiftBlocked,
   shiftedNotes,
+  withCutoffPoint,
+  withSweep,
 } from '../apps/desktop/domain/songs.js';
 
 const A4 = audio.noteFrequency(57);
@@ -145,4 +148,33 @@ test('copied notes paste relative to the cursor, keeping known instruments', () 
       [14, 'fallback'],
     ],
   );
+});
+
+test('the cutoff lane holds, glides on a log scale between points, and holds the last', () => {
+  const filter = {
+    cutoff: 1200,
+    resonance: 0,
+    mode: 1,
+    sweep: [
+      { step: 4, cutoff: 500 },
+      { step: 12, cutoff: 4000 },
+    ],
+  };
+  assert.equal(cutoffAt(filter, 0), 1200);
+  assert.equal(cutoffAt(filter, 3.9), 1200);
+  assert.equal(cutoffAt(filter, 4), 500);
+  // Half way, in octaves: 500 * sqrt(8), as the SDK's compileSong plays it.
+  assert.equal(cutoffAt(filter, 8), 1414);
+  assert.equal(cutoffAt(filter, 12), 4000);
+  assert.equal(cutoffAt(filter, 15), 4000);
+  assert.equal(cutoffAt({ cutoff: 900, resonance: 0, mode: 1 }, 5), 900);
+  // A point replaces one on its step and keeps step order; an empty lane goes.
+  const sweep = withCutoffPoint(withCutoffPoint(filter.sweep, 8, 2000), 4, 300);
+  assert.deepEqual(sweep, [
+    { step: 4, cutoff: 300 },
+    { step: 8, cutoff: 2000 },
+    { step: 12, cutoff: 4000 },
+  ]);
+  assert.deepEqual(withSweep(filter, []), { cutoff: 1200, resonance: 0, mode: 1 });
+  assert.deepEqual(withSweep({ cutoff: 1200, resonance: 0, mode: 1 }, sweep).sweep, sweep);
 });

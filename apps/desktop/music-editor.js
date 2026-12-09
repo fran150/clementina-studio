@@ -17,7 +17,16 @@ import { SYMBOL_NAME, canRename, freshName } from './domain/names.js';
 import { NOTES } from './domain/songs.js';
 import { $ } from './dom.js';
 import { musicKeys, musicZoom } from './music/controls.js';
-import { canvas, center, clampScroll, fitLevel, pitchY, stepX } from './music/geometry.js';
+import {
+  canvas,
+  center,
+  clampScroll,
+  cutoffY,
+  fitLevel,
+  laneTop,
+  pitchY,
+  stepX,
+} from './music/geometry.js';
 import { instrumentLibrary, instrumentProps, renderInstrumentProps } from './music/instruments.js';
 import { A, edit, instrument, mu, notes, ROW_H, RULER_H, song, TOOLS } from './music/model.js';
 import { copyNotes, cutNotes, pasteNotes, selected } from './music/notes.js';
@@ -208,16 +217,21 @@ new ResizeObserver(() => {
   if (!host.hidden) render();
 }).observe($('muStage'));
 document.addEventListener('miaaudioready', () => render());
-// Where a step and pitch are on screen, scrolling the pitch into view: for
-// driving the roll with real pointer input in tests/desktop-audio.cjs.
+// Where a step and pitch are on screen, scrolling the pitch into view, and
+// where a step and cutoff are in the cutoff lane: for driving the roll with
+// real pointer input in tests/desktop-audio.cjs.
 /** @type {any} */ (host).pointAt = (step, pitch) => {
-  if (pitchY(pitch) < RULER_H || pitchY(pitch) + ROW_H > canvas.clientHeight) {
-    mu.scrollY = (NOTES - 1 - pitch) * ROW_H - (canvas.clientHeight - RULER_H) / 2;
+  if (pitchY(pitch) < RULER_H || pitchY(pitch) + ROW_H > laneTop()) {
+    mu.scrollY = (NOTES - 1 - pitch) * ROW_H - (laneTop() - RULER_H) / 2;
     clampScroll();
     draw();
   }
   const r = canvas.getBoundingClientRect();
   return { x: r.left + stepX(step), y: r.top + pitchY(pitch) + ROW_H / 2 };
+};
+/** @type {any} */ (host).laneAt = (step, hz) => {
+  const r = canvas.getBoundingClientRect();
+  return { x: r.left + stepX(step), y: r.top + cutoffY(hz) };
 };
 export { render as renderMusic };
 render();

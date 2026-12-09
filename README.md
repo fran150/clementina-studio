@@ -273,7 +273,9 @@ free for sound effects. Notes play instruments — waveform, pulse width,
 envelope and volume, sync and ring modulation from the previous voice, the
 song's filter, and start frames that make drums — and can slide legato from
 the note before. The Song panel holds the filter and shows how many bytes of
-sequencer data each voice compiles to.
+sequencer data each voice compiles to. The cutoff lane under the roll sweeps
+the filter as the song plays: click to add a point, drag to move it,
+right-click to remove it, and the cutoff glides from point to point.
 
 Both preview on a port of MIA's `audio.c` that plays sample for sample what
 the firmware does. **[docs/audio.md](docs/audio.md)** is the reference: the
@@ -375,8 +377,9 @@ animation preview, a player, keeps fitting its space — fractionally — until 
 is zoomed by hand.
 
 The File menu holds New (Ctrl/Cmd+N), Open (Ctrl/Cmd+O), Save (Ctrl/Cmd+S) and
-Save As (Ctrl/Cmd+Shift+S); the View menu switches editors with Ctrl/Cmd+1–9, in
-the tabs' order, as a browser switches tabs, and holds Zoom In (Ctrl/Cmd+=), Zoom
+Save As (Ctrl/Cmd+Shift+S); the View menu switches editors as a browser switches
+tabs: Ctrl/Cmd+1–8 open the first eight tabs in order, Ctrl/Cmd+9 the last,
+Builder, and Music has no number. It also holds Zoom In (Ctrl/Cmd+=), Zoom
 Out (Ctrl/Cmd+−), Zoom to Fit (Ctrl/Cmd+0) and Actual Size (Ctrl/Cmd+Alt+0). The menu
 owns these shortcuts, so they work while a field has focus. There is no page
 zoom or Reload: the first scaled the whole interface, the second dropped the

@@ -102,7 +102,7 @@ is real:
 | --- | --- | --- |
 | voice | one of four, numbered 0–3 | a register record; one track |
 | instrument | waveform, pulse width, envelope and volume, sync, ring and the filter, and start frames, named | what `SET_WAVE`, `SET_ADSR`, `SET_PULSE`, `SET_VOL` and `SET_MOD` put on a voice; its start frames, a `SET_WAVE` and 1/60 s of `NOTE` or `TIE` each |
-| song | four voices of notes on a step grid, a tempo, a loop and a filter | four tracks started together; the filter is a `SET_FILTER` on the first one |
+| song | four voices of notes on a step grid, a tempo, a loop and a filter with its cutoff lane | four tracks started together; the filter is a `SET_FILTER` on the first one, and the lane more of them on that track, splitting its notes into `TIE`s and its rests where the cutoff changes |
 | note | a pitch, a start and a length in steps, an instrument, legato or not | a `NOTE`, or a `TIE` when it is legato |
 | sound | one voice's registers for each 60 Hz frame, with one envelope and pan | what a driver writes to the voice it takes |
 | frame | 1/60 s: 400 samples | one tick of `TI`, the machine's 60 Hz clock |

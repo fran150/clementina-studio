@@ -9,11 +9,13 @@ import { replay } from './playback.js';
 export const A = () => window.MiaAudio,
   COLORS = StudioAudio.voiceColors;
 /** Layout, in CSS pixels: the keyboard's width, the ruler, a pitch row, a
- * step at 100%; and which semitones of an octave are black keys. */
+ * step at 100%, the cutoff lane under the roll; and which semitones of an
+ * octave are black keys. */
 export const KEYS_W = 54,
   RULER_H = 24,
   ROW_H = 12,
   STEP_W = 16,
+  LANE_H = 88,
   BLACK = [1, 3, 6, 8, 10];
 /** The tools, in rail order, with the letter that picks each. */
 export const TOOLS = [
@@ -56,7 +58,8 @@ export const mu = {
   selection: new Set(),
   /** The drag in progress on the canvas, or null: its kind says which. */
   drag: null,
-  /** What the pointer is over: step, pitch, note, and whether on the keys. */
+  /** What the pointer is over: step, pitch, note, whether on the keys, and in
+   * the cutoff lane (`lane`) the point under it, if any (`point`). */
   hover: null,
   /** Whether Space is held, which pans with any tool. */
   space: false,
@@ -80,6 +83,8 @@ export const song = () => songs[mu.songIndex],
   notes = () => song()?.voices[mu.voice].notes ?? [];
 /** The instrument with this id, if any. */
 export const instrumentById = (id) => instruments.find((i) => i.id === id);
+/** The song's filter, or the one it gets when it has none of its own. */
+export const songFilter = (s) => s.filter ?? { ...A().DEFAULT_SONG_FILTER };
 
 /**
  * checkpoint(label, parts?) records an undo step for the songs (or `parts`);

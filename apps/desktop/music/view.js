@@ -1,11 +1,25 @@
 // Drawing the piano roll: the pitch rows and step grid, every voice's notes
-// (the one drawn on in front), the pencil's next note, the marquee, the song's
-// end and loop, the cursor or playhead, the ruler and the keyboard.
-import { NOTES } from '../domain/songs.js';
+// (the one drawn on in front), the pencil's next note, the marquee, the
+// cutoff lane under it, the song's end and loop, the cursor or playhead, the
+// ruler and the keyboard.
+import { NOTES, cutoffAt } from '../domain/songs.js';
 import { $ } from '../dom.js';
+import { instruments } from '../state.js';
 import { StudioShell } from '../studio-shell.js';
-import { canvas, pitchY, stepW, stepX, stepsPerBar } from './geometry.js';
-import { A, BLACK, COLORS, KEYS_W, ROW_H, RULER_H, mu, mutes, song } from './model.js';
+import { canvas, cutoffY, pitchY, stepAt, stepW, stepX, stepsPerBar } from './geometry.js';
+import {
+  A,
+  BLACK,
+  COLORS,
+  KEYS_W,
+  LANE_H,
+  ROW_H,
+  RULER_H,
+  mu,
+  mutes,
+  song,
+  songFilter,
+} from './model.js';
 
 const host = $('musicEditor');
 
@@ -14,14 +28,15 @@ export function draw() {
   const s = song();
   if (host.hidden || !s) return;
   const { ctx, w, h } = StudioShell.sizedContext(canvas);
-  const sw = stepW(),
+  const roll = h - LANE_H,
+    sw = stepW(),
     bar = stepsPerBar(s),
     end = stepX(s.length),
     top = Math.max(0, NOTES - 1 - Math.floor(mu.scrollY / ROW_H)),
-    bottom = Math.max(0, NOTES - 1 - Math.ceil((mu.scrollY + h - RULER_H) / ROW_H));
+    bottom = Math.max(0, NOTES - 1 - Math.ceil((mu.scrollY + roll - RULER_H) / ROW_H));
   ctx.save();
   ctx.beginPath();
-  ctx.rect(KEYS_W, RULER_H, w - KEYS_W, h - RULER_H);
+  ctx.rect(KEYS_W, RULER_H, w - KEYS_W, roll - RULER_H);
   ctx.clip();
   for (let p = bottom; p <= top; p++) {
     const y = pitchY(p);
@@ -45,9 +60,16 @@ export function draw() {
     ctx.fillStyle = isBar ? '#3a3f4a' : beat ? '#262930' : '#1d1f24';
     ctx.fillRect(Math.round(stepX(k)), RULER_H, 1, h - RULER_H);
   }
-  drawNotes(ctx, s, w, h);
+  drawNotes(ctx, s, w, roll);
   // The pencil's next note, where it would go.
-  if (mu.hover && !mu.drag && mu.tool === 'pencil' && !mu.hover.note && mu.hover.step < s.length) {
+  if (
+    mu.hover &&
+    !mu.drag &&
+    !mu.hover.lane &&
+    mu.tool === 'pencil' &&
+    !mu.hover.note &&
+    mu.hover.step < s.length
+  ) {
     ctx.strokeStyle = COLORS[mu.voice];
     ctx.setLineDash([3, 3]);
     ctx.strokeRect(
@@ -71,7 +93,13 @@ export function draw() {
     );
     ctx.setLineDash([]);
   }
-  // Past the end of the song, and the loop's return point.
+  ctx.restore();
+  drawLane(ctx, s, w, roll);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(KEYS_W, RULER_H, w - KEYS_W, h - RULER_H);
+  ctx.clip();
+  // Past the end of the song, and the loop's return point, through the lane too.
   ctx.fillStyle = '#0b0c0ecc';
   ctx.fillRect(end, RULER_H, Math.max(0, w - end), h - RULER_H);
   ctx.fillStyle = '#8a8268';
@@ -91,9 +119,75 @@ export function draw() {
   ctx.fillRect(cursorX, RULER_H, mu.playhead !== null ? 2 : 1, h - RULER_H);
   ctx.restore();
   drawRuler(ctx, s, w, cursorX);
-  drawKeyboard(ctx, h, bottom, top);
+  drawKeyboard(ctx, roll, bottom, top);
 }
-// Other voices, dim, behind the one being drawn on.
+/** Whether any note in the song plays an instrument that goes through the filter. */
+const filtered = (s) => {
+  const through = new Set(instruments.filter((i) => i.filter).map((i) => i.id));
+  return s.voices.some((v) => v.notes.some((n) => through.has(n.instrumentId)));
+};
+// The cutoff lane under the roll: the song's cutoff over time, on a log
+// scale - the filter's own until the first point, gliding from point to point,
+// the last one held - and its points. Faint while no note goes through the filter.
+function drawLane(ctx, s, w, roll) {
+  const filter = songFilter(s),
+    sweep = filter.sweep ?? [];
+  ctx.fillStyle = '#121316';
+  ctx.fillRect(0, roll, w, LANE_H);
+  ctx.fillStyle = '#3a3022';
+  ctx.fillRect(0, roll, w, 1);
+  ctx.font = '9px monospace';
+  ctx.fillStyle = '#8a8268';
+  ctx.fillText('Cutoff', 4, roll + LANE_H - 6);
+  for (const [hz, label] of [
+    [10000, '10k'],
+    [1000, '1k'],
+    [100, '100'],
+  ]) {
+    const y = Math.round(cutoffY(hz));
+    ctx.fillStyle = '#8a8268';
+    ctx.fillText(label, KEYS_W - 22, y + 3);
+    ctx.fillStyle = '#1d1f24';
+    ctx.fillRect(KEYS_W, y, w - KEYS_W, 1);
+  }
+  ctx.fillStyle = '#3a3022';
+  ctx.fillRect(KEYS_W - 1, roll, 1, LANE_H);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(KEYS_W, roll + 1, w - KEYS_W, LANE_H - 1);
+  ctx.clip();
+  ctx.fillStyle = '#262930';
+  for (let k = 0; k <= s.length; k += stepsPerBar(s))
+    ctx.fillRect(Math.round(stepX(k)), roll + 1, 1, LANE_H);
+  ctx.globalAlpha = filtered(s) ? 1 : 0.4;
+  ctx.strokeStyle = '#36c9d6';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  const from = Math.max(KEYS_W, stepX(0)),
+    to = Math.min(w, stepX(s.length));
+  for (let x = from; x <= to; x += 2) {
+    const y = cutoffY(cutoffAt(filter, Math.min(s.length, stepAt(x))));
+    x === from ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  const active = mu.drag?.kind === 'cutoff' ? mu.drag.point : mu.hover?.point;
+  for (const p of sweep) {
+    const x = stepX(p.step),
+      y = cutoffY(p.cutoff);
+    ctx.fillStyle = p === active ? '#ffb000' : '#36c9d6';
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (active) {
+    const x = stepX(active.step),
+      y = cutoffY(active.cutoff);
+    ctx.fillStyle = '#e8e2cc';
+    ctx.fillText(`${active.cutoff.toLocaleString('en-US')} Hz`, x + 7, Math.max(roll + 10, y - 4));
+  }
+  ctx.restore();
+}
+// Other voices, dim, behind the one being drawn on; `h` is where the roll ends.
 function drawNotes(ctx, s, w, h) {
   const lanes = [0, 1, 2, 3].filter((v) => v !== mu.voice).concat(mu.voice),
     moving = mu.drag?.preview,

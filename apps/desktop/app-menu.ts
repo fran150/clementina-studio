@@ -9,10 +9,12 @@ type HistoryItem = { label: string; enabled: boolean };
 /** The longest undo step name the Edit menu shows; longer ones read "Undo". */
 const MAX_HISTORY_LABEL = 120;
 
-// The editors, in the order of their tabs in views/editor.html; Ctrl/Cmd+1–9
-// switch to them, the way they switch tabs in a browser.
+// The editors, in the order of their tabs in views/editor.html. Ctrl/Cmd+1–8
+// switch to the first eight and Ctrl/Cmd+9 to the last, Builder, the way they
+// switch tabs in a browser; Music, between them, has no number.
 const VIEWS = [
   ['Palettes', 'palettes'],
+  ['Drawings', 'drawings'],
   ['Tile banks', 'banks'],
   ['Shapes', 'shapes'],
   ['Animations', 'animations'],
@@ -92,7 +94,12 @@ export function installAppMenu(win: BrowserWindow): void {
         submenu: [
           ...VIEWS.map(([label, view], i) => ({
             label,
-            accelerator: `CommandOrControl+${i + 1}`,
+            accelerator:
+              i === VIEWS.length - 1
+                ? 'CommandOrControl+9'
+                : i < 8
+                  ? `CommandOrControl+${i + 1}`
+                  : undefined,
             click: command('view:' + view),
           })),
           { type: 'separator' },

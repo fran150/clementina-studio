@@ -2,10 +2,11 @@
 // voice's pan, the compiled size per voice, and the status line.
 import { StudioAudio } from '../audio-shared.js';
 import { $ } from '../dom.js';
+import { withSweep } from '../domain/songs.js';
 import { instruments } from '../state.js';
 import { markDirty, setStatus } from '../status.js';
 import { stepsPerBar } from './geometry.js';
-import { A, COLORS, checkpoint, edit, mu, song } from './model.js';
+import { A, COLORS, checkpoint, edit, mu, song, songFilter } from './model.js';
 import { replay } from './playback.js';
 
 /** Runs `fn(song)` as one undoable edit labeled `label`. */
@@ -13,11 +14,6 @@ function setting(label, fn) {
   const s = song();
   if (!s) return;
   edit(label, () => fn(s));
-}
-
-/** The song's filter, or the one it gets when it has none of its own. */
-function songFilter(s) {
-  return s.filter ?? { ...A().DEFAULT_SONG_FILTER };
 }
 
 /** Fills the step size choices and wires the song's settings. */
@@ -66,10 +62,13 @@ export function songProps() {
         s.length,
         s.loopStart ?? 0,
         ...s.voices.flatMap((v) => v.notes.flatMap((n) => [n.step, n.length])),
+        ...(s.filter?.sweep ?? []).map((p) => p.step),
       ].every(fits) ||
       s.length * scale > A().MAX_SONG_STEPS
     ) {
-      setStatus('Some notes fall between the new steps. Move them onto the grid first.');
+      setStatus(
+        'Some notes or cutoff points fall between the new steps. Move them onto the grid first.',
+      );
       mu.render();
       return;
     }
@@ -82,6 +81,7 @@ export function songProps() {
           n.step *= scale;
           n.length *= scale;
         }
+      for (const p of x.filter?.sweep ?? []) p.step *= scale;
     });
     mu.cursor = Math.round(mu.cursor * scale);
     mu.lastLength = Math.max(1, Math.round(mu.lastLength * scale));
@@ -94,7 +94,7 @@ export function songProps() {
       mu.render();
       return;
     }
-    // Shortening cuts notes at the new end.
+    // Shortening cuts notes at the new end, and drops the cutoff points past it.
     setting('Change the length', (x) => {
       x.length = n;
       for (const v of x.voices)
@@ -102,6 +102,11 @@ export function songProps() {
           .filter((m) => m.step < n)
           .map((m) => ({ ...m, length: Math.min(m.length, n - m.step) }));
       if (x.loopStart >= n) x.loopStart = 0;
+      if (x.filter?.sweep)
+        x.filter = withSweep(
+          x.filter,
+          x.filter.sweep.filter((p) => p.step < n),
+        );
     });
     mu.selection = new Set();
     mu.cursor = Math.min(mu.cursor, n - 1);

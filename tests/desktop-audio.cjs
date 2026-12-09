@@ -418,6 +418,28 @@ suite(
     await run(`const c=$('muCutoff');c.value='900';c.dispatchEvent(new Event('change'));`);
     assert.deepEqual(await run(`return songs[0].filter;`), { cutoff: 900, resonance: 0, mode: 1 });
     await key('Z', ['control']);
+    // The cutoff lane: a click adds a point, a drag moves it, the right button removes it.
+    const laneAt = (step, hz) => run(`return $('musicEditor').laneAt(${step},${hz});`);
+    const near = (got, want) => Math.abs(Math.log(got / want)) < 0.1;
+    await click(await laneAt(4, 500));
+    let sweep = await run(`return songs[0].filter.sweep;`);
+    assert.equal(sweep.length, 1);
+    assert.equal(sweep[0].step, 4);
+    assert.ok(near(sweep[0].cutoff, 500), `a point near 500 Hz, got ${sweep[0].cutoff}`);
+    assert.equal(await run(`return $('muUndo').title;`), 'Undo Add a cutoff point (Ctrl/Cmd+Z)');
+    await drag([await laneAt(4, sweep[0].cutoff), await laneAt(6, 1000), await laneAt(8, 2000)]);
+    sweep = await run(`return songs[0].filter.sweep;`);
+    assert.equal(sweep[0].step, 8, 'dragging a point moves it in time');
+    assert.ok(near(sweep[0].cutoff, 2000), `and in cutoff, got ${sweep[0].cutoff}`);
+    assert.equal(await run(`return $('muUndo').title;`), 'Undo Move a cutoff point (Ctrl/Cmd+Z)');
+    await click(await laneAt(8, sweep[0].cutoff), { button: 'right' });
+    assert.equal(
+      await run(`return 'sweep' in songs[0].filter;`),
+      false,
+      'the right button removes the point, and an empty lane goes',
+    );
+    for (let n = 0; n < 3; n++) await key('Z', ['control']);
+    assert.equal(await run(`return songs[0].filter;`), undefined, 'each edit undoes on its own');
     // Deleting an instrument hands its notes to the next one.
     await run(`$('muInstrumentList').children[2].click();$('muInstrumentDelete').click();`);
     assert.deepEqual(
