@@ -7,14 +7,14 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
         with:
           path: clementina-studio
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
         with:
           repository: fran150/clementina-sdk
           path: clementina-sdk
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - name: Build SDK dependencies

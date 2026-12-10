@@ -141,6 +141,34 @@ test('A portable BASIC project opens and saves through Studio without changing i
   assert.equal(await readFile(join(root, before.manifest.program.entry), 'utf8'), source);
 });
 
+test('A sprite drawing packs the first time when clementina.yaml already names its sprite file', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'studio-first-pack-'));
+  await cp(new URL('../../clementina-sdk/examples/library-demo/', import.meta.url), root, {
+    recursive: true,
+  });
+  // The drawing has made no shape or animation yet; the sprites include is already there.
+  const manifest = JSON.parse(await readFile(join(root, 'clementina.yaml'), 'utf8'));
+  manifest.assets.shapes = [];
+  manifest.assets.animations = [];
+  await writeFile(join(root, 'clementina.yaml'), JSON.stringify(manifest, null, 2));
+  const run = spawnSync(
+    process.execPath,
+    [new URL('../scripts/pack-drawings.mjs', import.meta.url).pathname, root],
+    { encoding: 'utf8' },
+  );
+  assert.equal(run.status, 0, run.stderr);
+  const packed = await loadProject(root);
+  assert.equal(packed.ok, true, JSON.stringify(packed.diagnostics));
+  assert.deepEqual(
+    packed.value.assets.shapes.map((s) => [s.name, s.tilesetId]),
+    [['player_1', 'tileset:player']],
+  );
+  assert.deepEqual(
+    packed.diagnostics.filter((d) => d.code === 'project.build.include.sprites'),
+    [],
+  );
+});
+
 test('Builder retains custom portable asset paths after opening a folder', async () => {
   const root = await mkdtemp(join(tmpdir(), 'studio-portable-paths-'));
   await writeBuilderProject(root, emptyProject(), defaultAssets(), 'Test');
