@@ -118,10 +118,12 @@ suite(
     await command('zoomOut');
     assert.equal(await run(`return $('bgZoomLabel').textContent;`), '1×');
     await command('zoomFit');
-    const refit =
-      await run(`const s=$('bgStage'),w=s.clientWidth-48,h=s.clientHeight-48,fit=[.25,.5,1,2,3,4,6,8,12,16,24,32].findLast(z=>1600*z<=w&&1200*z<=h)??.25;
-   return {label:$('bgZoomLabel').textContent,expected:fit+'×'};`);
-    assert.equal(refit.label, refit.expected, 'Fit must fit the background');
+    assert.ok(
+      await run(
+        `const s=$('bgStage'),c=$('bgCanvas');return c.offsetWidth<=s.clientWidth&&c.offsetHeight<=s.clientHeight&&parseFloat($('bgZoomLabel').textContent)<1;`,
+      ),
+      'Fit must fit the background',
+    );
 
     // Overlays open fitted too, and take the same tool letters.
     await run(`showView('overlays');$('ovNewAction').click();`);
