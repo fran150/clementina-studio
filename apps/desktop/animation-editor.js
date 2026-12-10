@@ -133,8 +133,7 @@ function renderAnimList() {
 }
 
 // ===== the shapes to append =====
-// A shape row here selects it; Append frame is the explicit action, matching
-// the tileset editor's "select an object, then Place selection" pattern.
+// A shape row here selects it; Append frame is the explicit action.
 function renderShapeList(usable) {
   selectedShapeIds = new Set([...selectedShapeIds].filter((id) => usable.some((s) => s.id === id)));
   if (!selectedShapeIds.size && usable.length && shapeAnchor === null)

@@ -54,7 +54,7 @@ suite(
       'the palette stage must be the same stage',
     );
     await run(
-      `showView('tiles');$('addBankFile').click();const t=tilesets[0];for(let tile=1;tile<=4;tile++)for(let y=0;y<8;y++)for(let x=0;x<8;x++)setTilePixel(t,tile,x,y,(x+tile)%8);redrawAll();`,
+      `showView('banks');$('tbNew').click();const t=tilesets[0];for(let tile=1;tile<=4;tile++)for(let y=0;y<8;y++)for(let x=0;x<8;x++)setTilePixel(t,tile,x,y,(x+tile)%8);redrawAll();`,
     );
 
     // ---- The tabs, their shortcuts, and the one config picker ----
@@ -128,80 +128,15 @@ suite(
       'one config picker, with the tabs',
     );
 
-    // ---- The canvas stage, and the Preview panel Tilesets and Shapes share ----
+    // ---- The canvas stage, and the Preview panel the editors share ----
     const stage = (id) =>
       run(
         `const s=getComputedStyle(document.getElementById('${id}').closest('.studioStage'));return s.backgroundColor+' '+s.backgroundImage;`,
       );
-    await run(`showView('tiles');`);
-    assert.equal(
-      await stage('bankSelection'),
-      looks[0].stage,
-      'the tileset canvas must sit on the shared stage',
-    );
     const preview = (toggle, panel) =>
       run(
         `const b=$('${toggle}'),p=$('${panel}');return {on:b.classList.contains('on'),icon:b.querySelector('svg').innerHTML,label:b.getAttribute('aria-label'),shown:!p.hidden&&!!p.offsetParent,shared:p.classList.contains('canvasPreview'),inStage:!!p.closest('.studioStage'),title:p.querySelector('strong').textContent};`,
       );
-    const tilesPreview = await preview('miniatureToggle', 'miniaturePanel');
-    assert.deepEqual(
-      { ...tilesPreview, icon: undefined },
-      {
-        on: true,
-        icon: undefined,
-        label: 'Preview',
-        shown: true,
-        shared: true,
-        inStage: true,
-        title: 'Preview',
-      },
-    );
-    await run(`$('miniatureToggle').click();`);
-    assert.equal(
-      (await preview('miniatureToggle', 'miniaturePanel')).shown,
-      false,
-      'the Preview button must hide the panel',
-    );
-    await run(`$('miniatureToggle').click();`);
-
-    // ---- Tilesets: Shift+V flips the selection; right-click erases or opens the menu ----
-    await run(`showView('tiles');setTilePixel(tilesets[0],0,3,0,5);renderTilesetEditor();`);
-    await key('A', ['control']);
-    await key('V', ['shift']);
-    assert.equal(
-      await run(`return tilePixel(tilesets[0],0,3,7);`),
-      5,
-      'Shift+V must flip the selection vertically',
-    );
-    assert.ok(
-      (await contextMenuLabels('#bankSelection')).includes('Flip horizontally'),
-      'right-click with the Select tool must open the edit menu',
-    );
-    await run(`$('pencilTool').click();`);
-    assert.equal(
-      await contextMenuLabels('#bankSelection'),
-      null,
-      'right-click with a painting tool must not open a menu',
-    );
-    // The fill tools' options sit in the top bar: the filled toggle and three patterns.
-    await run(`$('fillTool').click();$('fillPattern_checker').click();`);
-    assert.deepEqual(
-      await run(
-        `const o=$('toolOptions');return {text:o.innerText.trim(),buttons:[...o.querySelectorAll('button')].map(b=>b.id),checker:$('fillPattern_checker').classList.contains('on')&&!$('fillPattern_checker').disabled};`,
-      ),
-      {
-        text: '',
-        buttons: [
-          'filledShapeToggle',
-          'fillPattern_solid',
-          'fillPattern_checker',
-          'fillPattern_stripes',
-        ],
-        checker: true,
-      },
-      'the fill patterns must be real, selectable buttons',
-    );
-    await run(`$('fillPattern_solid').click();$('pencilTool').click();`);
 
     // ---- Backgrounds: color 0 is opaque in the cell's bank; right-click; Shift+H ----
     await run(`showView('backgrounds');$('bgNewAction').click();$('bgActualSize').click();`);
@@ -312,10 +247,25 @@ suite(
       'the shape canvas must sit on the shared stage',
     );
     assert.deepEqual(
-      await preview('scPreviewToggle', 'scPreview'),
-      tilesPreview,
-      'Shapes must show the same Preview panel, with the same button, as Tilesets',
+      { ...(await preview('scPreviewToggle', 'scPreview')), icon: undefined },
+      {
+        on: true,
+        icon: undefined,
+        label: 'Preview',
+        shown: true,
+        shared: true,
+        inStage: true,
+        title: 'Preview',
+      },
+      'Shapes must show the shared Preview panel',
     );
+    await run(`$('scPreviewToggle').click();`);
+    assert.equal(
+      (await preview('scPreviewToggle', 'scPreview')).shown,
+      false,
+      'the Preview button must hide the panel',
+    );
+    await run(`$('scPreviewToggle').click();`);
     await run(`$('scTileLibraryToggle').click();`);
     const map = await run(
       `const r=$('scBankMap').getBoundingClientRect();return {x:r.left+r.width*(2.5/16),y:r.top+r.height*(0.5/16)};`,
@@ -394,7 +344,6 @@ suite(
 
     // ---- Asset libraries: every list stops at 255 and says so ----
     for (const [view, list, button] of [
-      ['tiles', 'tilesets', 'addBankFile'],
       ['shapes', 'shapes', 'scNew'],
       ['backgrounds', 'backgrounds', 'bgNewAction'],
     ])

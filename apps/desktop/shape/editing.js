@@ -10,7 +10,7 @@ import {
   offsetSprites,
   resizedOrigin,
   spritesForOrigin,
-  spritesForTiles,
+  spritesForBlock,
   spritesStepped,
   spritesToEnd,
   translateSprites,
@@ -19,7 +19,19 @@ import {
 import { $ } from '../dom.js';
 import { setStatus } from '../status.js';
 import { StudioShell } from '../studio-shell.js';
-import { edit, height, hideGhost, ox, oy, sc, shape, source, spritesOf, width } from './model.js';
+import {
+  edit,
+  height,
+  hideGhost,
+  ox,
+  oy,
+  pickedTiles,
+  sc,
+  shape,
+  source,
+  spritesOf,
+  width,
+} from './model.js';
 
 /**
  * Resizes the canvas to w × h pixels (clamped), keeping the origin's anchor
@@ -78,18 +90,15 @@ export function setOrigin(x, y, anchor = 'custom') {
  * drops back to the Move tool.
  */
 export function place(pos) {
-  const b = source();
-  if (!shape() || !b) return;
-  if (
-    pos.x < 0 ||
-    pos.y < 0 ||
-    pos.x + sc.sourceRect.width * 8 > width() ||
-    pos.y + sc.sourceRect.height * 8 > height()
-  ) {
+  if (!shape() || !source()) return;
+  const block = pickedTiles(),
+    w = block.width * 8,
+    h = block.height * 8;
+  if (pos.x < 0 || pos.y < 0 || pos.x + w > width() || pos.y + h > height()) {
     setStatus('Place the selected tiles inside the canvas, or resize the canvas.');
     return;
   }
-  if (spritesOf().length + sc.sourceRect.width * sc.sourceRect.height > MAX_SPRITES) {
+  if (spritesOf().length + block.cells.filter(Boolean).length > MAX_SPRITES) {
     setStatus('A shape holds at most 64 sprites.');
     return;
   }
@@ -99,16 +108,11 @@ export function place(pos) {
     x = Math.round(x / 8) * 8;
     y = Math.round(y / 8) * 8;
   }
-  if (
-    x + ox() < 0 ||
-    y + oy() < 0 ||
-    x + ox() + sc.sourceRect.width * 8 > width() ||
-    y + oy() + sc.sourceRect.height * 8 > height()
-  ) {
+  if (x + ox() < 0 || y + oy() < 0 || x + ox() + w > width() || y + oy() + h > height()) {
     setStatus('Snapped tiles would exceed the canvas.');
     return;
   }
-  const add = spritesForTiles(sc.sourceRect, x, y, b.tilePaletteBanks);
+  const add = spritesForBlock(block, x, y);
   if (!valid(add)) return;
   // New sprites go on the end, which puts them on top.
   edit('Place tiles', () => {

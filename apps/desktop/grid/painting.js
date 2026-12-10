@@ -6,7 +6,6 @@ import {
   TILES_PER_ROW,
   blankCell,
   floodPoints,
-  groupBlock,
   linePoints,
   place,
   regionBetween,
@@ -40,18 +39,13 @@ export function canvasPainting(ed) {
   function paintCellAt(col, row) {
     setCell(grid(), col, row, erasing ? blankCell() : { ...ed.stamp });
   }
-  // A picked group stamps its whole footprint anchored at (col,row). Only the
-  // pencil does this, never fill or rectangle, which would stamp the group
-  // at every cell they cover. See groupBlock in domain/cells.js.
+  // A picked group (a region of the picker or a drawing's frame) stamps its
+  // whole footprint anchored at (col,row). Only the pencil does this, never
+  // fill or rectangle, which would stamp the group at every cell they cover.
+  // See groupBlock and frameStamp in domain/cells.js.
   function paintGroupAt(col, row) {
     if (erasing) paintCellAt(col, row);
-    else
-      place(
-        grid(),
-        groupBlock(ed.pickRegion, ed.stamp, ed.cellTileset(ed.stamp)?.tilePaletteBanks),
-        col,
-        row,
-      );
+    else place(grid(), ed.pickedBlock(), col, row);
   }
   function paintAt(col, row) {
     (ed.isGroup() ? paintGroupAt : paintCellAt)(col, row);
@@ -117,6 +111,7 @@ export function canvasPainting(ed) {
       cell = g.cells[row * g.width + col];
     ed.stamp = { ...cell };
     ed.pickAlt = cell.chrAlt;
+    ed.pickDrawing = null;
     ed.pickRegion = {
       col: cell.tile % TILES_PER_ROW,
       row: Math.floor(cell.tile / TILES_PER_ROW),

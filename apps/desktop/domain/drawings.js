@@ -91,6 +91,16 @@ export const POSE_DEPTHS = [
   { value: POSE_CENTER, name: 'Center', color: '#f2f2f2' },
   { value: POSE_BACK, name: 'Back', color: '#ff4a4a' },
 ];
+/**
+ * How a list names frame `i` of a drawing: the drawing's name, and the
+ * frame's own name or number when it has several.
+ */
+export function frameLabel(drawing, i) {
+  return drawing.frames.length > 1
+    ? `${drawing.name} ${drawing.frames[i].name || i + 1}`
+    : drawing.name;
+}
+
 /** A frame's layers: its art and its pose sketch. */
 export const LAYERS = ['pixels', 'pose'];
 

@@ -23,7 +23,19 @@ import {
   setOrigin,
 } from './editing.js';
 import { showGhost } from './ghost.js';
-import { edit, height, hideGhost, ox, oy, sc, setMode, shape, spritesOf, width } from './model.js';
+import {
+  edit,
+  height,
+  hideGhost,
+  ox,
+  oy,
+  pickRegion,
+  sc,
+  setMode,
+  shape,
+  spritesOf,
+  width,
+} from './model.js';
 import { canvas, draw, drawBank, screen, world } from './view.js';
 
 /** The topmost sprite under a canvas point, or -1. */
@@ -262,13 +274,13 @@ export function tilePickerPointer() {
     $('scBankMap').setPointerCapture(e.pointerId);
     if (e.button !== 0) return;
     sc.sourceAnchor = mapCell(e);
-    sc.sourceRect = { ...sc.sourceAnchor, width: 1, height: 1 };
+    pickRegion({ ...sc.sourceAnchor, width: 1, height: 1 });
     drawBank();
   };
   $('scBankMap').onpointermove = (e) => {
     if (!sc.sourceAnchor) return;
     const p = mapCell(e);
-    sc.sourceRect = rectBetween(sc.sourceAnchor.x, sc.sourceAnchor.y, p.x, p.y);
+    pickRegion(rectBetween(sc.sourceAnchor.x, sc.sourceAnchor.y, p.x, p.y));
     drawBank();
   };
   $('scBankMap').onpointerup = () => {

@@ -88,7 +88,7 @@ export function topBarControls() {
   };
   syncPreview();
   $('scDisplaySettings').after(previewToggle);
-  // "Display settings" popover, matching the tileset editor's gear-icon popup.
+  // "Display settings" popover, behind a gear icon.
   const settingsSummary = $('scDisplaySettings').querySelector('summary');
   StudioShell.setIcon(settingsSummary, 'settings', 'Display settings');
 }

@@ -23,7 +23,6 @@ function project() {
     bpp: 3,
     chr: Array(6144).fill(0),
     tilePaletteBanks: Array(256).fill(0),
-    compositions: [],
   });
   p.backgrounds.push({
     id: 'background:m',

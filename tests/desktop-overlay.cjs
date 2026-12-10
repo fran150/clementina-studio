@@ -10,11 +10,11 @@ suite(
     // tileset with tile 5's plane 1 painted (plane 0 stays blank), to exercise
     // both normal painting and the plane selector.
     await run(`
-  showView('tiles');$('addBankFile').click();
+  showView('banks');$('tbNew').click();
   const t=tilesets[0];t.name='Ground';
   for(let y=0;y<8;y++)for(let x=0;x<8;x++)setTilePixel(t,1,x,y,2);
   t.tilePaletteBanks[1]=3;
-  tilesets.push({id:'mono-tileset',name:'Mono',bpp:1,chr:Array(6144).fill(0),tilePaletteBanks:Array(256).fill(0),compositions:[]});
+  tilesets.push({id:'mono-tileset',name:'Mono',bpp:1,chr:Array(6144).fill(0),tilePaletteBanks:Array(256).fill(0)});
   for(let y=0;y<8;y++)for(let x=0;x<8;x++)setTilePixel(tilesets[1],5,x,y,1,1);
   showView('overlays');$('ovNewAction').click();
  `);

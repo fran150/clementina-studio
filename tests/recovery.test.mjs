@@ -11,7 +11,6 @@ const tileset = () => ({
   bpp: 3,
   chr: Array(6144).fill(0),
   tilePaletteBanks: Array(256).fill(0),
-  compositions: [],
 });
 test('recovery snapshots survive restart, replace atomically, validate and clean up independently', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'studio-recovery-'));

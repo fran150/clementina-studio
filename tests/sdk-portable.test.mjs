@@ -16,7 +16,6 @@ test('Studio shares SDK portable conversion without altering session persistence
     bpp: 3,
     chr: Array(6144).fill(0),
     tilePaletteBanks: Array(256).fill(0),
-    compositions: [],
     previewBackground: '#123456',
   });
   studio.backgrounds.push({

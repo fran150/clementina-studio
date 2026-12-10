@@ -12,15 +12,8 @@ import {
 } from './builder.js';
 import { ProjectWatch } from './project-watch.js';
 import { LastProject } from './last-project.js';
-import {
-  encodeProject,
-  decodeProject,
-  importTilesetFile,
-  type StudioProject,
-} from '../../packages/assets/index.js';
+import { encodeProject, decodeProject, type StudioProject } from '../../packages/assets/index.js';
 
-/** The largest image Import accepts: 20 MB. */
-const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 /** How many assets a removal warning names before it says "and N more". */
 const LISTED_REMOVALS = 8;
 
@@ -214,33 +207,6 @@ export function installProjectFiles(win: BrowserWindow, location: ProjectLocatio
         project: decodeProject(await readFile(location.file, 'utf8')),
       };
     return null;
-  });
-  ipcMain.handle('tileset:import', async () => {
-    const selected = await pickFile(win, [{ name: 'CHR bank', extensions: ['prg', 'bin', 'chr'] }]);
-    if (!selected) return null;
-    const bytes = await readFile(selected);
-    return {
-      ...importTilesetFile(bytes, path.extname(selected)),
-      name: path.basename(selected, path.extname(selected)),
-    };
-  });
-  ipcMain.handle('image:import', async () => {
-    const selected = await pickFile(win, [
-      { name: 'Pixel artwork', extensions: ['png', 'bmp', 'gif'] },
-    ]);
-    if (!selected) return null;
-    const bytes = await readFile(selected);
-    if (bytes.length > MAX_IMAGE_BYTES) throw Error('Choose an image smaller than 20 MB.');
-    const ext = path.extname(selected).toLowerCase(),
-      mime = (
-        { '.png': 'image/png', '.bmp': 'image/bmp', '.gif': 'image/gif' } as Record<string, string>
-      )[ext];
-    if (!mime) throw Error('Choose a PNG, BMP or GIF image.');
-    return {
-      name: path.basename(selected),
-      dataUrl: 'data:' + mime + ';base64,' + bytes.toString('base64'),
-      format: ext.slice(1),
-    };
   });
   ipcMain.handle('project:open', async () => {
     const selected = await pickFile(win, [

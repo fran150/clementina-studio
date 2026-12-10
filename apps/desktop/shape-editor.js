@@ -7,6 +7,7 @@
 // the rails.
 
 import { clampIndex } from './domain/assets.js';
+import { frameLabel } from './domain/drawings.js';
 import { MAX_CANVAS_HEIGHT, MAX_CANVAS_WIDTH } from './domain/shapes.js';
 import { $ } from './dom.js';
 import { renderAnimations, showView } from './lifecycle.js';
@@ -22,6 +23,7 @@ import { mountGhost } from './shape/ghost.js';
 import {
   height,
   hideGhost,
+  pickedFrame,
   sc,
   setMode,
   shape,
@@ -42,7 +44,7 @@ import { canvasPointer, tilePickerPointer } from './shape/pointer.js';
 import { shapeRails } from './shape/rails.js';
 import { hitboxControls, renderHitboxes } from './shape/hitboxes.js';
 import { draw, drawBank, fit } from './shape/view.js';
-import { setShapeIndex, shapeIndex, shapes, tilesets } from './state.js';
+import { bankDrawings, setShapeIndex, shapeIndex, shapes, tilesets } from './state.js';
 
 import { StudioShell } from './studio-shell.js';
 
@@ -159,18 +161,26 @@ function render() {
       return b;
     }),
   );
-  StudioShell.renderList($('scObjectList'), source()?.compositions ?? [], {
-    selected: (c) =>
-      c.x === sc.sourceRect.x &&
-      c.y === sc.sourceRect.y &&
-      c.width === sc.sourceRect.width &&
-      c.height === sc.sourceRect.height,
-    choose: (c) => {
-      sc.sourceRect = { x: c.x, y: c.y, width: c.width, height: c.height };
-      setMode('place');
+  // The drawings packed into the shape's tileset, a row per frame: picking
+  // one places its tiles as drawn.
+  const picked = pickedFrame();
+  StudioShell.renderList(
+    $('scDrawingList'),
+    source()
+      ? bankDrawings(source().id).flatMap((d) =>
+          d.frames.map((_, i) => ({ drawing: d, frame: i, name: frameLabel(d, i) })),
+        )
+      : [],
+    {
+      selected: (f) => picked?.drawing === f.drawing && picked.frame === f.frame,
+      choose: (f) => {
+        sc.sourceDrawing = { id: f.drawing.id, frame: f.frame };
+        if (pickedFrame()) setMode('place');
+        else sc.sourceDrawing = null;
+      },
+      render,
     },
-    render,
-  });
+  );
   drawBank();
   draw();
 }

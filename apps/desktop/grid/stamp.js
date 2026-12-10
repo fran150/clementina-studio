@@ -1,6 +1,7 @@
 // The grid editors' stamp settings: the bar that shows what the next paint
 // lays down (or, with cells selected, what the flips and banks act on), the
 // flip, Priority and bank-reset buttons, and the palette dock.
+import { frameLabel } from '../domain/drawings.js';
 import { bankColor, bankPalette, css565 } from '../state.js';
 import { StudioShell } from '../studio-shell.js';
 
@@ -19,8 +20,10 @@ export function stampControls(ed) {
       sel = selection.rect;
     el('StampTile').textContent = String(stamp.tile);
     el('GroupLabel').hidden = !group;
-    el('GroupLabel').textContent =
-      `Group ${ed.pickRegion.width} × ${ed.pickRegion.height} — each tile keeps its own bank`;
+    const picked = ed.pickedFrame();
+    el('GroupLabel').textContent = picked
+      ? `${frameLabel(picked.drawing, picked.frame)} — each tile in the bank it was drawn in`
+      : `Group ${ed.pickRegion.width} × ${ed.pickRegion.height} — each tile keeps its own bank`;
     el('SelectionLabel').hidden = !sel;
     if (sel)
       el('SelectionLabel').textContent =

@@ -5,7 +5,7 @@ import { $ } from '../dom.js';
 import { setStatus } from '../status.js';
 import { StudioShell } from '../studio-shell.js';
 
-// Single-key tool shortcuts, the same letters as the tileset editor's.
+// Single-key tool shortcuts, the same letters as the other editors'.
 const TOOL_KEYS = {
   s: 'select',
   b: 'pencil',

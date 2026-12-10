@@ -23,23 +23,13 @@ import {
 } from '../apps/desktop/domain/palettes.js';
 import {
   TILESET_BYTES,
-  applyPixels,
-  areaPixel,
-  areaTile,
-  capturePixels,
-  clearPixels,
-  floodPixels,
-  freshObjectName,
-  inArea,
   newTileset,
   patternAt,
   placedPixel,
-  setAreaPixel,
   setTilePixel,
   shapePixels,
   strokePixels,
   tilePixel,
-  transformPixels,
 } from '../apps/desktop/domain/tilesets.js';
 
 test('RGB565 converts to and from CSS and color inputs', () => {
@@ -109,69 +99,6 @@ test('a placed tile reads its pixels through its flips', () => {
   assert.equal(placedPixel(t, { tile: 4, flipX: true, flipY: true }, 6, 5), 3);
 });
 
-test('drawing areas map pixels to tiles', () => {
-  const area = { x: 2, y: 1, width: 2, height: 2 };
-  assert.equal(areaTile(area, 0, 0), 18);
-  assert.equal(areaTile(area, 9, 0), 19);
-  assert.equal(areaTile(area, 0, 8), 34);
-  assert.ok(inArea(area, 15, 15));
-  assert.ok(!inArea(area, 16, 0));
-  const t = newTileset('id', 'Tiles');
-  setAreaPixel(t, area, 9, 8, 4);
-  assert.equal(tilePixel(t, 35, 1, 0), 4);
-  assert.equal(areaPixel(t, area, 9, 8), 4);
-});
-
-test('pixel blocks capture, apply, clear and transform', () => {
-  const area = { x: 0, y: 0, width: 1, height: 1 };
-  const t = newTileset('id', 'Tiles');
-  t.tilePaletteBanks[0] = 3;
-  setAreaPixel(t, area, 0, 0, 1);
-  setAreaPixel(t, area, 1, 0, 2);
-  const block = capturePixels(t, area, { x: 0, y: 0, width: 2, height: 1 });
-  assert.deepEqual(block, { width: 2, height: 1, data: [1, 2], banks: [3, 3] });
-  assert.deepEqual(transformPixels(block, 'horizontal').data, [2, 1]);
-  const turned = transformPixels(block, 'rotate');
-  assert.deepEqual([turned.width, turned.height, turned.data], [1, 2, [1, 2]]);
-  assert.deepEqual(transformPixels(turned, 'vertical').data, [2, 1]);
-
-  const target = newTileset('t', 'Target');
-  setAreaPixel(target, area, 7, 0, 6);
-  applyPixels(
-    target,
-    area,
-    { width: 2, height: 1, data: [0, 5], banks: [9, 9] },
-    [6, 0],
-    false,
-    true,
-  );
-  assert.deepEqual([areaPixel(target, area, 6, 0), areaPixel(target, area, 7, 0)], [0, 5]);
-  assert.equal(target.tilePaletteBanks[0], 9, 'the source bank comes along');
-  applyPixels(
-    target,
-    area,
-    { width: 2, height: 1, data: [0, 1], banks: [2, 2] },
-    [7, 0],
-    true,
-    false,
-  );
-  assert.equal(areaPixel(target, area, 7, 0), 0, 'an opaque paste writes color 0 too');
-  assert.equal(target.tilePaletteBanks[0], 9, 'without source the bank stays');
-  clearPixels(t, area, { x: 0, y: 0, width: 1, height: 1 });
-  assert.equal(areaPixel(t, area, 0, 0), 0);
-  assert.equal(areaPixel(t, area, 1, 0), 2);
-});
-
-test('flood fill stays inside one color', () => {
-  const area = { x: 0, y: 0, width: 1, height: 1 };
-  const t = newTileset('id', 'Tiles');
-  for (let y = 0; y < 8; y++) setAreaPixel(t, area, 3, y, 1);
-  assert.equal(floodPixels(t, area, [0, 0]).length, 24);
-  assert.equal(floodPixels(t, area, [3, 4]).length, 8);
-  assert.equal(floodPixels(t, area, [5, 0]).length, 32);
-  assert.deepEqual(floodPixels(t, area, [9, 0]), []);
-});
-
 test('strokes, shapes and patterns', () => {
   assert.deepEqual(strokePixels([0, 0], [2, 1]), [
     [0, 0],
@@ -198,11 +125,4 @@ test('strokes, shapes and patterns', () => {
   assert.ok(patternAt('solid', 1, 0));
   assert.ok(patternAt('checker', 1, 1) && !patternAt('checker', 1, 0));
   assert.ok(patternAt('stripes', 1, 2) && !patternAt('stripes', 1, 1));
-});
-
-test('objects get fresh names, ignoring case like every other name', () => {
-  const t = newTileset('id', 'Tiles');
-  assert.equal(freshObjectName(t), 'Object_1');
-  t.compositions.push({ name: 'Object_1' }, { name: 'object_2' });
-  assert.equal(freshObjectName(t), 'Object_3');
 });

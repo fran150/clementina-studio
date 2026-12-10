@@ -19,101 +19,16 @@ suite(
         saves.push(saveAs);
         return 'navigation.cstudio';
       },
-      // A 2×1 PNG: one opaque red pixel, one transparent.
-      'image:import': () => ({
-        name: 'Hero.png',
-        format: 'png',
-        dataUrl:
-          'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAD0lEQVR4nGP4z8AARAwMAAz8Af9c/RSVAAAAAElFTkSuQmCC',
-      }),
     },
     input: { round: true, settle: { key: 40, command: 60, wheel: 120 } },
   },
-  async ({ window, run, key, drag, wheel, command, wait }) => {
+  async ({ window, run, key, wheel, command, wait }) => {
     await run(
       `window.__wheel=[];addEventListener('wheel',e=>__wheel.push({deltaY:e.deltaY,ctrl:e.ctrlKey}),true);`,
     );
 
-    // Import image opens its dialog (it failed on an undefined variable before).
-    await run(`showView('tiles');$('addBankFile').click();$('importBankImage').click();`);
-    await wait(400);
-    assert.deepEqual(
-      await run(`return {open:$('bankImageDialog').open,object:$('iiObjectName').value};`),
-      { open: true, object: 'Hero' },
-      'Import image must open its dialog',
-    );
-    await run(`$('iiCancel').click();`);
-
-    // Tileset: select all 16×16 tiles on the tile map, docked open by default,
-    // so the zoomed canvas overflows.
-    const objectsButton =
-      "if($('bankMapToggle').getAttribute('aria-expanded')!=='true')$('bankMapToggle').click();";
-    const map = await run(
-      objectsButton +
-        `const r=$('bankMap').getBoundingClientRect();return {left:r.left+3,top:r.top+3,right:r.right-3,bottom:r.bottom-3};`,
-    );
-    await drag(
-      [
-        { x: map.left, y: map.top },
-        { x: map.right, y: map.bottom },
-      ],
-      { settle: 80 },
-    );
-    // A tileset area opens fitted to the window.
-    assert.ok(
-      await run(
-        `const s=document.querySelector('#canvasStage .selectionScroll'),c=$('bankSelection');return $('bankSelectionInfo').textContent.startsWith('16 × 16 tiles')&&c.offsetWidth<=s.clientWidth&&c.offsetHeight<=s.clientHeight&&parseFloat($('zoomLabel').textContent)>1;`,
-      ),
-      'a tileset area must open fitted',
-    );
-    for (let i = 0; i < 8 && (await run(`return $('zoomLabel').textContent;`)) !== '8×'; i++)
-      await command('zoomIn');
-    assert.equal(await run(`return $('zoomLabel').textContent;`), '8×');
-    const stage = await run(
-      `const r=document.querySelector('#canvasStage .selectionScroll').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};`,
-    );
-    // A plain wheel scrolls the canvas instead of zooming.
-    await wheel(stage, -240);
-    const scrolled = await run(
-      `return {top:document.querySelector('#canvasStage .selectionScroll').scrollTop,zoom:$('zoomLabel').textContent};`,
-    );
-    assert.ok(scrolled.top > 0, 'a plain wheel must scroll the tileset canvas');
-    assert.equal(scrolled.zoom, '8×', 'a plain wheel must not zoom');
-    // Ctrl+wheel zooms one step around the pointer, keeping the art under it in place.
-    const artAt = `const r=$('bankSelection').getBoundingClientRect(),z=parseFloat($('zoomLabel').textContent);return [(${stage.x}-r.left)/z,(${stage.y}-r.top)/z,z];`;
-    // Chromium groups wheel events that follow each other closely into one
-    // scroll, and after an unhandled one it no longer lets the page cancel
-    // the rest, so on macOS a Ctrl+wheel right after the scroll above would
-    // scroll as well as zoom. Start a new wheel sequence.
-    await wait(1000);
-    const before = await run(artAt);
-    await wheel(stage, 120, ['control']);
-    const after = await run(artAt);
-    assert.ok((await run(`return __wheel.at(-1);`)).ctrl);
-    assert.notEqual(after[2], before[2], 'Ctrl+wheel must zoom');
-    assert.ok(
-      Math.abs(after[0] - before[0]) < 1 && Math.abs(after[1] - before[1]) < 1,
-      `zooming must keep the art under the pointer in place (${JSON.stringify({ before, after, stage })})`,
-    );
-    // The View menu's zoom commands drive the current canvas.
-    await command('zoomActual');
-    assert.equal(await run(`return $('zoomLabel').textContent;`), '1×');
-    await command('zoomIn');
-    assert.equal(await run(`return $('zoomLabel').textContent;`), '2×');
-    await command('zoomOut');
-    await command('zoomOut');
-    assert.equal(
-      await run(`return $('zoomLabel').textContent;`),
-      '1×',
-      'tilesets never zoom below 100%',
-    );
-    await command('zoomFit');
-    assert.ok(
-      await run(
-        `const s=document.querySelector('#canvasStage .selectionScroll'),c=$('bankSelection');return c.offsetWidth<=s.clientWidth&&c.offsetHeight<=s.clientHeight&&parseFloat($('zoomLabel').textContent)>1;`,
-      ),
-      'Fit must fit the canvas',
-    );
+    // A tile bank for the shape and grid editors below.
+    await run(`showView('banks');$('tbNew').click();`);
 
     // File menu commands save and open the project.
     await command('save');
@@ -195,6 +110,18 @@ suite(
       bgZoom,
       'Ctrl+wheel must zoom the background',
     );
+    // The View menu's zoom commands drive the current canvas.
+    await command('zoomActual');
+    assert.equal(await run(`return $('bgZoomLabel').textContent;`), '1×');
+    await command('zoomIn');
+    assert.equal(await run(`return $('bgZoomLabel').textContent;`), '2×');
+    await command('zoomOut');
+    assert.equal(await run(`return $('bgZoomLabel').textContent;`), '1×');
+    await command('zoomFit');
+    const refit =
+      await run(`const s=$('bgStage'),w=s.clientWidth-48,h=s.clientHeight-48,fit=[.25,.5,1,2,3,4,6,8,12,16,24,32].findLast(z=>1600*z<=w&&1200*z<=h)??.25;
+   return {label:$('bgZoomLabel').textContent,expected:fit+'×'};`);
+    assert.equal(refit.label, refit.expected, 'Fit must fit the background');
 
     // Overlays open fitted too, and take the same tool letters.
     await run(`showView('overlays');$('ovNewAction').click();`);

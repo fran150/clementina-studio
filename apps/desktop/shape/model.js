@@ -1,11 +1,12 @@
 // What the shape editor's parts share: the editor's working state, the shape
 // being edited with its lookups, the active tool, and making an undoable edit.
-import { canvasSize, spriteBounds } from '../domain/shapes.js';
+import { frameBlock } from '../domain/cells.js';
+import { canvasSize, regionTiles, spriteBounds } from '../domain/shapes.js';
 import { $ } from '../dom.js';
 import { ProjectHistory } from '../history.js';
 import { guardDrawn } from '../drawn-guard.js';
 import { renderAnimations } from '../lifecycle.js';
-import { shapeIndex, shapes, tilesets } from '../state.js';
+import { drawings, packResults, shapeIndex, shapes, tilesets } from '../state.js';
 
 /**
  * The editor's working state. Everything here is view state; the shape itself
@@ -22,6 +23,8 @@ export const sc = {
   selected: new Set(),
   /** The tiles picked in the tile picker, in tile units. */
   sourceRect: { x: 0, y: 0, width: 1, height: 1 },
+  /** Or a drawing's frame picked in the Drawings list, {id, frame}, placed as drawn. */
+  sourceDrawing: null,
   /** Where a drag on the tile picker started, or null. */
   sourceAnchor: null,
   /** Screen pixels per shape pixel. */
@@ -59,6 +62,32 @@ export function shapeTileset() {
 }
 /** The tileset the tile picker shows (the shape's own). */
 export const source = () => shapeTileset();
+/**
+ * The drawing frame picked in the Drawings list, {drawing, frame, placed},
+ * while it still packs into the shape's tileset.
+ */
+export function pickedFrame() {
+  const pick = sc.sourceDrawing,
+    drawing = pick && drawings.find((d) => d.id === pick.id);
+  if (!drawing || drawing.tileset !== shape()?.tilesetId) return null;
+  const placed = packResults.get(drawing.tileset)?.placements?.[drawing.id]?.[pick.frame];
+  return placed?.length ? { drawing, frame: pick.frame, placed } : null;
+}
+/**
+ * What placing lays down, a block of tiles: the picked drawing frame (null
+ * where it is blank), or the tiles picked in the tile picker.
+ */
+export function pickedTiles() {
+  const picked = pickedFrame();
+  return picked
+    ? frameBlock(picked.drawing, picked.placed)
+    : regionTiles(sc.sourceRect, source()?.tilePaletteBanks ?? []);
+}
+/** Picks a region of the tile picker, dropping a picked drawing. */
+export function pickRegion(region) {
+  sc.sourceRect = region;
+  sc.sourceDrawing = null;
+}
 /** The canvas size in pixels. */
 export const width = () => canvasSize(shape()).width,
   height = () => canvasSize(shape()).height;

@@ -45,7 +45,7 @@ suite(
       [true, true, false],
     );
     await run(
-      `showView('tiles');$('addBankFile').click();showView('shapes');$('scNew').click();showView('animations');$('anNew').click();showView('overlays');$('ovNewAction').click();`,
+      `showView('banks');$('tbNew').click();showView('shapes');$('scNew').click();showView('animations');$('anNew').click();showView('overlays');$('ovNewAction').click();`,
     );
     for (const [view, first, second] of [
       ['animations', 'anLibraryToggle', 'anShapeLibraryToggle'],
@@ -69,7 +69,7 @@ suite(
     );
     assert.deepEqual(independent, { closed: true, other: false, focus: 'palLibraryToggle' });
     const roundTrip = await run(
-      `const before=JSON.stringify(studioProject());for(const view of ['tiles','animations','palettes','shapes'])showView(view);return before===JSON.stringify(studioProject());`,
+      `const before=JSON.stringify(studioProject());for(const view of ['banks','animations','palettes','shapes'])showView(view);return before===JSON.stringify(studioProject());`,
     );
     assert.equal(roundTrip, true, 'view changes must not mutate project assets');
   },

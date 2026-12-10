@@ -85,11 +85,11 @@ header can describe MIA destinations. Raw binary files can be runtime assets.
   the clipboard and the shortcut sheet).
   `styles/` holds the stylesheets: `base.css`, the shell's, then one per editor
   module, named after it and linked in the same order. The editors are
-  `tileset-editor.js` (tilesets), `overlay-editor.js` (the fixed HUD/text layer),
-  `background-editor.js` (backgrounds), `palette-library.js` (palettes and
-  bank configs), `shape-editor.js` (shapes), `animation-editor.js`
-  (animations), `image-import-ui.js` (artwork import), `sound-editor.js`
-  (sounds) and `music-editor.js` (songs and instruments), which share
+  `drawing-editor.js` (drawings), `tile-banks.js` (tile banks),
+  `overlay-editor.js` (the fixed HUD/text layer), `background-editor.js`
+  (backgrounds), `palette-library.js` (palettes and bank configs),
+  `shape-editor.js` (shapes), `animation-editor.js` (animations),
+  `sound-editor.js` (sounds) and `music-editor.js` (songs and instruments), which share
   `audio-shared.js`. The overlay and background editors share `grid-editor.js`,
   their tools, tile picker, stamp settings, palette dock, rails and shortcuts,
   whose parts live in `grid/`. An editor too big for one file keeps its
@@ -99,9 +99,7 @@ header can describe MIA destinations. Raw binary files can be runtime assets.
   the sound editor's lanes, edits, pointer input, properties, playback and
   rails, `music/` for the music editor's piano roll, note edits,
   playback, voices, song and instrument panels, and rails, `audio/` for the
-  keyboard and tool table the sound and music editors share, `tiles/` for
-  the tileset editor (`tileset-editor.js`): its drawing, palette dock, pixel
-  selections, libraries, zoom and keys, and layout, `builder/` for the
+  keyboard and tool table the sound and music editors share, `builder/` for the
   Builder's asset list and memory map, properties, slots, rails and SDK calls,
   and `palettes/` for the palette library's list, bank configs, colors, copy
   and paste, and rail.
@@ -168,8 +166,6 @@ they stored palettes per bank and eight fixed CHR banks, a model with no
 equivalent here, and Studio is unreleased. The `.mtb` importer that read the
 pre-Studio flat format is gone with them.
 
-Raw `.CHR`, `.BIN` and `.PRG` tile data still imports, into a new tileset.
-
 ## Editors
 
 **Palettes.** The library on the left, the eight colors of the selected
@@ -211,17 +207,9 @@ outside Studio (an agent, a script, a merge), run
 `npm run pack-drawings -- <project folder>`; `--check` only reports whether
 the banks are up to date.
 
-**Tilesets.** A 16×16 tile map, a zoomable pixel canvas over the selected
-rectangle, and palette RAM as the active config arranges it. Painting records
-the selected color's bank number on the tile. A tileset is 1bpp or 3bpp; at
-1bpp it is three independent 256-tile pages and the plane selector picks which
-is on screen, with the color picker limited to indices 0 and 1. A Pan tool
-(also Space-drag or the middle button, with any other tool active) scrolls
-the zoomed pixel canvas instead of drawing.
-
 **Overlays.** The fixed 40×25 hardware text/HUD layer — no `BGMODE`, no
 scroll, its own `OVLBANK`/`OVLALT` primary and alternate tileset pair. Same
-cell shape, tile picker, Objects list, paint and Select tools as backgrounds. A **placeholder** is a named
+cell shape, tile picker, Drawings list, paint and Select tools as backgrounds. A **placeholder** is a named
 rectangular region, nothing more; whatever is painted inside it is the
 overlay's real initial content, not a mockup — the runtime's
 `FillPlaceholder` overwrites a placeholder's tile IDs while the game runs. Where
@@ -334,7 +322,7 @@ and the agent is told to ask. Shapes you lock in the drawer stay as they are.
 
 `npm test` compiles the TypeScript and runs the model tests: the project
 format, its validators, palette and config behavior, background and overlay
-validation, the two attribute bit layouts, image import, and audio — the song
+validation, the two attribute bit layouts, and audio — the song
 compiler's bytes and timing, sound-effect writes, generated sounds, and the
 engine held to the output hashes MIA's firmware produced. It also covers
 the Builder's main-process side: settings surviving a save, planning through
@@ -386,8 +374,8 @@ zoom or Reload: the first scaled the whole interface, the second dropped the
 open project.
 
 Painting tools share letters across editors: B pencil, E eraser, G fill, I pick,
-H pan, R rectangle, S select; the tileset and sound editors add L line, the
-tileset editor O ellipse, and the shape editor V select-and-move. In the sound
+H pan, R rectangle, S select; the drawing and sound editors add L line, the
+drawing editor O ellipse, and the shape editor V select-and-move. In the sound
 and music editors Space plays and stops when tapped, and pans while held. Shift+H and Shift+V flip the selection
 horizontally and vertically wherever there is one to flip.
 
@@ -395,8 +383,8 @@ Right-click means one thing everywhere. With a painting tool it paints color 0
 — it erases — the way Aseprite's right button paints the background color;
 with any other tool it opens the edit menu: cut, copy, paste, delete, the
 flips and arrangement that apply, select all. Right-click an animation frame
-for the frame menu, and a color in the palette editor or the tileset editor's
-palette dock to copy, paste or edit it.
+for the frame menu, and a color in the palette editor or the drawing editor's
+colors to copy, paste or edit it.
 
 Every editor is laid out the same way: a rail of panel toggles and tools on
 the left, with copy, paste, undo and redo pinned to its bottom; panels to pick
@@ -436,7 +424,7 @@ painting.
 Ctrl/Cmd+C, X and V copy, cut and paste in every editor, through one app
 clipboard that holds one kind of thing at a time: pixels, cells (which paste
 between backgrounds and overlays), sprites, animation frames, a palette or a
-single color (shared by the tileset editor's palette dock and the palette
+single color (shared by the drawing editor's colors and the palette
 editor). A pixel or cell paste follows the pointer until a click places it;
 a sprite paste lands where it was copied from, selected; a frame paste goes
 in after the selected frame. Ctrl/Cmd+D duplicates sprites and frames. In the
@@ -457,7 +445,7 @@ Run `npm run test:desktop:editing` for selection, flips, the clipboard and
 undo in every editor.
 
 Run `npm run test:desktop:navigation` for wheel panning and zooming around the
-pointer, fit-on-open, the menu's commands, the tool letters, and image import.
+pointer, fit-on-open, the menu's commands and the tool letters.
 
 ### Overlay workspace
 
@@ -482,10 +470,12 @@ The tileset picker docks beside the canvas: a primary and an alternate list,
 and a 16×16 tile map showing whichever one the "Show" selector points at.
 Clicking a tile sets both the stamp's tile and which tileset it reads
 (`CHR_ALT`) in one action; dragging picks a rectangular group instead, shown
-in the stamp bar as "Group *w* × *h*". An Objects list below the picker
-mirrors the tileset's own named selections (managed in the Tilesets editor)
-as one-click shortcuts to re-pick a saved group. The pencil tool stamps a
-picked group as a unit, each tile keeping its own authored palette bank
+in the stamp bar as "Group *w* × *h*". The Drawings list below the picker
+holds the drawings packed into the tileset it shows, a row per frame:
+picking one makes that frame the group, laid out as drawn, each cell flipped
+and in the bank it was drawn in, and cells the frame leaves blank keep what
+is under them. The Shapes editor has the same list, to place a frame's
+tiles in a shape. The pencil tool stamps a picked group as a unit, each tile keeping its own authored palette bank
 rather than one bank forced across the whole group, and mirrors it whole
 when the stamp is flipped — the palette dock is
 disabled while a group is picked, since there's no single bank to override.
@@ -506,7 +496,7 @@ A Pan tool scrolls the canvas on drag instead of painting — needed once a
 background is bigger than the window, since the canvas area scrolls
 independently of the toolbar above it rather than growing past the window
 and taking the toolbar's zoom controls with it. Space-drag or the middle
-button pan too, whatever tool is active, matching the tileset editor.
+button pan too, whatever tool is active.
 A tileset that is 1bpp gets its own plane selector next to its picker list,
 independent for primary and alternate — the picker and canvas re-render from
 whichever page is chosen. A "toggle overlay" control in the Status panel

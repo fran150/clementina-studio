@@ -4,31 +4,19 @@ const { isDeepStrictEqual } = require('node:util');
 const { suite } = require('./harness/electron.cjs');
 
 suite('background', {}, async (studio) => {
-  const {
-    run,
-    click,
-    drag,
-    mouse,
-    hover,
-    keyDown,
-    cells,
-    poll,
-    resize,
-    wait,
-    shot,
-    expectValidProject,
-  } = studio;
+  const { run, click, drag, hover, keyDown, cells, poll, resize, wait, shot, expectValidProject } =
+    studio;
   // The cell positions below assume the full window; say what size it got.
   console.log('desktop background: viewport', await run(`return [innerWidth, innerHeight];`));
 
   // A tileset with a distinct tile (index 1, drawn against bank 3) and a
   // second tileset to assign as alternate.
   await run(`
-  showView('tiles');$('addBankFile').click();
+  showView('banks');$('tbNew').click();
   const t=tilesets[0];t.name='Ground';
   for(let y=0;y<8;y++)for(let x=0;x<8;x++)setTilePixel(t,1,x,y,2);
   t.tilePaletteBanks[1]=3;
-  tilesets.push({id:'alt-tileset',name:'Alt',bpp:3,chr:Array(6144).fill(0),tilePaletteBanks:Array(256).fill(0),compositions:[]});
+  tilesets.push({id:'alt-tileset',name:'Alt',bpp:3,chr:Array(6144).fill(0),tilePaletteBanks:Array(256).fill(0)});
   showView('backgrounds');$('bgNewAction').click();
  `);
   const created = await run(
@@ -119,66 +107,71 @@ suite('background', {}, async (studio) => {
     'a dragged multi-tile pick must show the group label',
   );
 
-  // Saving that same region as a named Object in the tileset editor must make
-  // it appear in the background editor's Objects list, reloadable with a click.
-  await run(
-    `showView('tiles');if($('bankMapToggle').getAttribute('aria-expanded')!=='true')$('bankMapToggle').click();`,
-  );
-  // The map panel has just opened; measure it once its layout has settled,
-  // or the drag below can land on the wrong tiles.
-  const measureBankMap = () =>
-    run(
-      `const r=$('bankMap').getBoundingClientRect();return {left:r.left,top:r.top,width:r.width,height:r.height};`,
-    );
-  let bankMapRect = await measureBankMap();
-  for (let deadline = Date.now() + 2000; Date.now() < deadline;) {
-    await wait(50);
-    const next = await measureBankMap();
-    if (JSON.stringify(next) === JSON.stringify(bankMapRect)) break;
-    bankMapRect = next;
+  // A drawing packed into the alternate tileset is in the Drawings list
+  // when the picker shows that tileset. Picking it paints it whole: each
+  // cell in the bank it was drawn in, and its blank middle cell keeps what
+  // is under it.
+  await run(`
+  showView('drawings');$('dwNew').click();
+  const d=drawings[drawings.length-1];
+  d.name='sign';d.tileset='alt-tileset';d.width=24;d.height=8;
+  d.frames=[{pixels:Array(24*8).fill(0)}];
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+   d.frames[0].pixels[y*24+x]=4*8+1;
+   d.frames[0].pixels[y*24+16+x]=7*8+1+((x+y)%3);
   }
-  const bmCell = bankMapRect.width / 16;
-  const bmFrom = { x: bankMapRect.left + bmCell * 0.5, y: bankMapRect.top + bmCell * 2.5 };
-  await mouse('mouseDown', bmFrom, { settle: 30 });
-  // Selecting updates the size readout under the map, which can re-center
-  // the map in a narrow panel, so aim the second tile at where it is now.
-  bankMapRect = await measureBankMap();
-  const bmTo = { x: bankMapRect.left + bmCell * 1.5, y: bankMapRect.top + bmCell * 2.5 };
-  await mouse('mouseMove', bmTo, { settle: 30 });
-  await mouse('mouseUp', bmTo, { settle: 60 });
-  const dragged = await run(
-    `const hit=p=>{const e=document.elementFromPoint(p.x,p.y);return e?(e.id||e.tagName):null;};return {selection:$('bankSelectionInfo').textContent.split(' tiles')[0],from:hit(${JSON.stringify(bmFrom)}),to:hit(${JSON.stringify(bmTo)}),viewport:[innerWidth,innerHeight],mapNow:(r=>[r.left,r.top,r.width,r.height])($('bankMap').getBoundingClientRect())};`,
-  );
-  assert.equal(
-    dragged.selection,
-    '2 × 1',
-    `dragging across two tiles of the tileset map must select both: ${JSON.stringify({ ...dragged, bankMapRect })}`,
-  );
-  await run(`$('saveComposition').click();showView('backgrounds');`);
-  await wait(60);
-  assert.deepEqual(
-    await run(
-      `return {count:$('bgObjectList').children.length,text:$('bgObjectList').children[0]?.textContent};`,
-    ),
-    { count: 1, text: 'Object_1' },
-    "the background editor must list the tileset's saved Objects",
-  );
-  await run(
-    `$('bgPickSlot').value='primary';$('bgPickSlot').dispatchEvent(new Event('change',{bubbles:true}));`,
-  );
+  showView('backgrounds');
+  backgrounds[0].cells[10*40+26].tile=9;
+  $('bgPickSlot').value='alt';$('bgPickSlot').dispatchEvent(new Event('change',{bubbles:true}));
+ `);
   assert.equal(
     await run(`return $('bgGroupLabel').hidden;`),
     true,
     'switching the picked tileset slot must reset the group pick',
   );
-  await run(`$('bgObjectList').children[0].click();`);
+  assert.deepEqual(
+    await run(`return [...$('bgDrawingList').children].map((r)=>r.textContent);`),
+    ['sign'],
+    'the Drawings list must show the drawings packed into the tileset the picker shows',
+  );
+  await run(`$('bgDrawingList').children[0].click();`);
+  assert.equal(
+    await run(`return $('bgGroupLabel').textContent;`),
+    'sign — each tile in the bank it was drawn in',
+    'picking a drawing must make it the group to paint',
+  );
+  at = await cells('bgCanvas');
+  await click(at(25, 10));
+  assert.deepEqual(
+    await run(
+      `const a=backgrounds[0];return [25,26,27].map((x)=>{const c=a.cells[10*40+x];return {tile:c.tile,bank:c.paletteBank,alt:c.chrAlt};});`,
+    ),
+    [
+      { tile: 1, bank: 4, alt: true },
+      { tile: 9, bank: 0, alt: false },
+      { tile: 2, bank: 7, alt: true },
+    ],
+    'a picked drawing paints its cells as drawn and leaves its blank cells alone',
+  );
+
+  // Back on the primary tileset, the dragged group is picked again.
+  await run(
+    `$('bgPickSlot').value='primary';$('bgPickSlot').dispatchEvent(new Event('change',{bubbles:true}));`,
+  );
+  await drag([
+    await run(
+      `const r=$('bgTileMap').getBoundingClientRect();return {x:r.left+r.width*(0.5/16),y:r.top+r.height*(2.5/16)};`,
+    ),
+    await run(
+      `const r=$('bgTileMap').getBoundingClientRect();return {x:r.left+r.width*(1.5/16),y:r.top+r.height*(2.5/16)};`,
+    ),
+  ]);
   assert.equal(
     await run(`return $('bgGroupLabel').textContent;`),
     'Group 2 × 1 — each tile keeps its own bank',
-    'clicking a saved Object must reload its region as the current group pick',
   );
 
-  // The tileset editor visit and the Object list can move the canvas.
+  // The Drawings visit can move the canvas.
   at = await cells('bgCanvas');
   const gp = at(15, 15);
   await click(gp);

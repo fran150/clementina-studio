@@ -13,8 +13,6 @@ const studio = {
     program?: unknown,
   ) => ipcRenderer.invoke('builder:action', action, project, settings, name, program),
   builderFrame: () => ipcRenderer.invoke('builder:frame'),
-  importImage: () => ipcRenderer.invoke('image:import'),
-  importTileset: () => ipcRenderer.invoke('tileset:import'),
   open: () => ipcRenderer.invoke('project:open'),
   opened: (path: string, kind: 'studio' | 'portable' = 'studio') =>
     ipcRenderer.invoke('project:opened', path, kind),

@@ -19,7 +19,7 @@ import {
 import { setStatus } from '../status.js';
 import { StudioShell } from '../studio-shell.js';
 import { setOrigin } from './editing.js';
-import { edit, height, sc, shape, shapeTileset, spritesOf, width } from './model.js';
+import { edit, height, pickRegion, sc, shape, shapeTileset, spritesOf, width } from './model.js';
 import { draw, drawBank, fit } from './view.js';
 
 const host = $('shapeEditor');
@@ -28,7 +28,7 @@ const host = $('shapeEditor');
 /** Opens shape `i` with the first tile picked, fitted to the canvas. */
 function chooseShape(i) {
   setShapeIndex(i);
-  sc.sourceRect = { x: 0, y: 0, width: 1, height: 1 };
+  pickRegion({ x: 0, y: 0, width: 1, height: 1 });
   sc.plane = 0;
   renderAnimations();
   fit();
@@ -106,7 +106,7 @@ export function renderTilesetPicker() {
       sc.plane = 0;
       edit('Change the tileset', () => {
         shape().tilesetId = t.id;
-        sc.sourceRect = { x: 0, y: 0, width: 1, height: 1 };
+        pickRegion({ x: 0, y: 0, width: 1, height: 1 });
       });
     },
   });
@@ -132,9 +132,8 @@ export function planePicker() {
 // ===== the palette banks =====
 // A tile's palette bank comes along for free when it is placed (see `place`),
 // so the dock below just needs to show and let the user override it. Built
-// from the same .paletteGroup markup the tileset editor uses for its own
-// palette dock, so both pick up identical styling from its stylesheet with
-// nothing duplicated here — only the click behavior differs (a whole bank
+// from the shared .paletteGroup markup, so it picks up the shared styling
+// with nothing duplicated here — only the click behavior differs (a whole bank
 // rather than one ink, since a sprite has no ink of its own to pick).
 // A bank click sets it on the selected sprites. The ring marks the bank the
 // selection shares, the dot the banks the shape uses; color 0 shows as the

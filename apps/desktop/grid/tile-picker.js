@@ -1,10 +1,11 @@
 // The grid editors' tile picker: the primary and alternate tileset lists, a
 // 1bpp tileset's page pickers, the 16 × 16 map of the picked tileset's tiles
-// and its saved Objects. Picking a tile, or dragging out a group, sets what
-// the next paint lays down.
+// and the drawings packed into it. Picking a tile, dragging out a group or
+// picking a drawing sets what the next paint lays down.
 import { TILES_PER_ROW } from '../domain/cells.js';
 import { rectBetween } from '../domain/geometry.js';
-import { bankColor, css565, tilePixel, tilesets } from '../state.js';
+import { frameLabel } from '../domain/drawings.js';
+import { bankColor, bankDrawings, css565, packResults, tilePixel, tilesets } from '../state.js';
 import { StudioShell } from '../studio-shell.js';
 
 /** A single tile at the top left of the picker. */
@@ -58,7 +59,7 @@ export function tilePicker(ed) {
   };
 
   // Draws all 256 tiles of the picked tileset at 2× in a 16×16 grid, each in
-  // its authored bank, and outlines the picked region.
+  // its authored bank, and outlines the picked region or drawing's tiles.
   function drawTileMap() {
     const source = ed.pickingTileset(),
       ctx = tileMap.getContext('2d');
@@ -86,17 +87,21 @@ export function tilePicker(ed) {
       ctx.lineTo(256, n * 16);
     }
     ctx.stroke();
-    const region = ed.pickRegion;
-    if (source && ed.stamp.chrAlt === ed.pickAlt) {
-      ctx.strokeStyle = '#36c9d6';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(
-        region.col * 16 + 1,
-        region.row * 16 + 1,
-        region.width * 16 - 2,
-        region.height * 16 - 2,
-      );
-    }
+    if (!source || ed.stamp.chrAlt !== ed.pickAlt) return;
+    ctx.strokeStyle = '#36c9d6';
+    ctx.lineWidth = 2;
+    // A picked drawing outlines every tile its frame uses.
+    const picked = ed.pickedFrame();
+    const regions = picked
+      ? picked.placed.map((c) => ({
+          col: c.tile % TILES_PER_ROW,
+          row: Math.floor(c.tile / TILES_PER_ROW),
+          width: 1,
+          height: 1,
+        }))
+      : [ed.pickRegion];
+    for (const r of regions)
+      ctx.strokeRect(r.col * 16 + 1, r.row * 16 + 1, r.width * 16 - 2, r.height * 16 - 2);
   }
   // The tile under the pointer on the picker, clamped to its 16×16 grid.
   function tileMapCell(e) {
@@ -107,6 +112,7 @@ export function tilePicker(ed) {
   function pick(region) {
     const source = ed.pickingTileset();
     ed.pickRegion = region;
+    ed.pickDrawing = null;
     const tile = region.row * TILES_PER_ROW + region.col;
     ed.stamp = {
       ...ed.stamp,
@@ -117,8 +123,8 @@ export function tilePicker(ed) {
     ed.stampTool();
     ed.render();
   }
-  // Dragging on the tile picker picks a rectangular group, the same way the
-  // tileset editor's own tile map does; a plain click is a 1×1 drag.
+  // Dragging on the tile picker picks a rectangular group; a plain click is a
+  // 1×1 drag.
   function selectPickRegion(x, y) {
     if (!ed.pickingTileset() || !pickAnchor) return;
     const r = rectBetween(pickAnchor.x, pickAnchor.y, x, y);
@@ -140,22 +146,35 @@ export function tilePicker(ed) {
   el('PickSlot').onchange = () => {
     ed.pickAlt = el('PickSlot').value === 'alt';
     ed.pickRegion = { ...SINGLE_TILE };
+    ed.pickDrawing = null;
     ed.render();
   };
-  // Objects are managed in the tileset editor; here they are a shortcut to
-  // pick a saved region as a group.
-  function renderObjectList() {
-    const objects = ed.pickingTileset()?.compositions ?? [];
-    StudioShell.renderList(el('ObjectList'), objects, {
-      selected: (o) =>
-        o.x === ed.pickRegion.col &&
-        o.y === ed.pickRegion.row &&
-        o.width === ed.pickRegion.width &&
-        o.height === ed.pickRegion.height,
-      choose: (o) => pick({ col: o.x, row: o.y, width: o.width, height: o.height }),
+  // The drawings packed into the picked tileset, a row per frame. Picking
+  // one stamps its tiles as drawn, each in the bank it was drawn in.
+  function renderDrawingList() {
+    const source = ed.pickingTileset();
+    const frames = source
+      ? bankDrawings(source.id).flatMap((d) =>
+          d.frames.map((_, i) => ({ drawing: d, frame: i, name: frameLabel(d, i) })),
+        )
+      : [];
+    const picked = ed.pickedFrame();
+    StudioShell.renderList(el('DrawingList'), frames, {
+      selected: (f) => picked?.drawing === f.drawing && picked.frame === f.frame,
+      choose: (f) => pickFrame(f.drawing, f.frame),
       render: ed.render,
     });
   }
+  // Makes a drawing's frame the group to stamp; a blank frame picks nothing.
+  function pickFrame(drawing, frame) {
+    const first = packResults.get(drawing.tileset)?.placements?.[drawing.id]?.[frame]?.[0];
+    if (!first) return;
+    ed.pickDrawing = { id: drawing.id, frame };
+    ed.pickRegion = { ...SINGLE_TILE };
+    ed.stamp = { ...ed.stamp, tile: first.tile, paletteBank: first.bank, chrAlt: ed.pickAlt };
+    ed.stampTool();
+    ed.render();
+  }
 
-  return { renderTilesetAssignment, drawTileMap, renderObjectList };
+  return { renderTilesetAssignment, drawTileMap, renderDrawingList };
 }

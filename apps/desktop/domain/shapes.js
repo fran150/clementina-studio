@@ -111,25 +111,47 @@ export function spritesForOrigin(shape, x, y) {
 }
 
 /**
+ * The tiles of a tile-map region {x, y, width, height} (in tiles) as a block
+ * ({width, height, cells}), each in its tile's authored bank.
+ */
+export function regionTiles(region, banks) {
+  const cells = [];
+  for (let row = 0; row < region.height; row++)
+    for (let col = 0; col < region.width; col++) {
+      const t = (region.y + row) * TILES_PER_ROW + region.x + col;
+      cells.push({ tile: t, paletteBank: banks[t], flipX: false, flipY: false });
+    }
+  return { width: region.width, height: region.height, cells };
+}
+
+/**
+ * One sprite per cell of a block of tiles (regionTiles, or a drawing's frame
+ * from frameBlock, whose null cells are skipped), laid out from (x, y)
+ * relative to the origin.
+ */
+export function spritesForBlock(block, x, y) {
+  const add = [];
+  block.cells.forEach((c, i) => {
+    if (c)
+      add.push({
+        tile: c.tile,
+        x: x + (i % block.width) * 8,
+        y: y + Math.floor(i / block.width) * 8,
+        paletteBank: c.paletteBank,
+        flipX: c.flipX,
+        flipY: c.flipY,
+      });
+  });
+  return add;
+}
+
+/**
  * One sprite per tile of a tile-map region {x, y, width, height} (in tiles),
  * laid out from (x, y) relative to the origin, each in its tile's authored
  * bank.
  */
 export function spritesForTiles(region, x, y, banks) {
-  const add = [];
-  for (let row = 0; row < region.height; row++)
-    for (let col = 0; col < region.width; col++) {
-      const t = (region.y + row) * TILES_PER_ROW + region.x + col;
-      add.push({
-        tile: t,
-        x: x + col * 8,
-        y: y + row * 8,
-        paletteBank: banks[t],
-        flipX: false,
-        flipY: false,
-      });
-    }
-  return add;
+  return spritesForBlock(regionTiles(region, banks), x, y);
 }
 
 /** Copies of the sprites, moved by `offset` pixels on both axes. */

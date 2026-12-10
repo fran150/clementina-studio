@@ -15,7 +15,6 @@ const tileset = (name, bpp = 3) => ({
   bpp,
   chr: Array(BANK_BYTES).fill(0),
   tilePaletteBanks: Array(TILES_PER_BANK).fill(0),
-  compositions: [],
 });
 const bgCell = () => ({
   tile: 0,

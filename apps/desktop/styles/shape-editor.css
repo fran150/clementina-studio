@@ -138,8 +138,7 @@
   justify-content: center;
 }
 
-/* Top-bar polish: an icon-only Snap toggle and a "Display settings" popover,
-   matching the tileset editor's own top-bar controls. */
+/* Top-bar polish: an icon-only Snap toggle and a "Display settings" popover. */
 .scTop {
   position: relative;
 }

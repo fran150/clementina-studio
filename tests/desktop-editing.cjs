@@ -21,7 +21,7 @@ suite(
 
     // Four tiles that look different, so a mirrored block is visibly mirrored.
     await run(
-      `showView('tiles');$('addBankFile').click();const t=tilesets[0];for(let tile=1;tile<=4;tile++)for(let y=0;y<8;y++)for(let x=0;x<8;x++)setTilePixel(t,tile,x,y,(x+tile)%8);redrawAll();`,
+      `showView('banks');$('tbNew').click();const t=tilesets[0];for(let tile=1;tile<=4;tile++)for(let y=0;y<8;y++)for(let x=0;x<8;x++)setTilePixel(t,tile,x,y,(x+tile)%8);redrawAll();`,
     );
 
     // ---- Backgrounds ----
@@ -201,20 +201,6 @@ suite(
       ],
       'a flipped group must stamp mirrored',
     );
-
-    // ---- Tileset pixels ----
-    // The canvas shows the tiles picked on the tile map: tile 0 by default.
-    await run(`showView('tiles');setTilePixel(tilesets[0],0,3,0,5);renderTilesetEditor();`);
-    await key('A', ['control']);
-    const pixel = `return tilePixel(tilesets[0],0,3,0);`;
-    const before = await run(pixel);
-    await key('X', ['control']);
-    assert.equal(await run(pixel), 0, 'Cut must clear the selected pixels');
-    await key('Z', ['control']);
-    assert.equal(await run(pixel), before);
-    await key('Delete');
-    assert.equal(await run(pixel), 0, 'Delete must clear the selected pixels');
-    await key('Z', ['control']);
 
     // ---- Shapes ----
     await run(

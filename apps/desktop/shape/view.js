@@ -12,6 +12,7 @@ import {
   height,
   ox,
   oy,
+  pickedFrame,
   sc,
   shape,
   shapeTileset,
@@ -78,12 +79,18 @@ export function drawBank() {
   ctx.stroke();
   ctx.strokeStyle = '#36c9d6';
   ctx.lineWidth = 2;
-  ctx.strokeRect(
-    sc.sourceRect.x * 16 + 1,
-    sc.sourceRect.y * 16 + 1,
-    sc.sourceRect.width * 16 - 2,
-    sc.sourceRect.height * 16 - 2,
-  );
+  // A picked drawing outlines every tile its frame uses.
+  const picked = pickedFrame();
+  const regions = picked
+    ? picked.placed.map((c) => ({
+        x: c.tile % 16,
+        y: Math.floor(c.tile / 16),
+        width: 1,
+        height: 1,
+      }))
+    : [sc.sourceRect];
+  for (const r of regions)
+    ctx.strokeRect(r.x * 16 + 1, r.y * 16 + 1, r.width * 16 - 2, r.height * 16 - 2);
 }
 
 /** The canvas's size on screen. */

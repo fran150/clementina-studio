@@ -23,6 +23,8 @@ import {
   clear,
   cropsContent,
   floodPoints,
+  frameBlock,
+  frameStamp,
   groupBlock,
   isBlank,
   lift,
@@ -173,6 +175,40 @@ test('cells: a picked group stamps each tile in its own bank, mirrored whole', (
     [0, 0],
     'without a tileset every tile takes bank 0',
   );
+});
+
+test('cells: a drawing frame stamps its packed cells as drawn, leaving its blanks alone', () => {
+  const drawing = { gridX: 0, gridY: 0 };
+  // A frame whose top-left and bottom-right cells are inked, one of them
+  // packed to a mirrored tile.
+  const placed = [
+    { x: 0, y: 0, tile: 5, flipX: false, flipY: false, bank: 2 },
+    { x: 8, y: 8, tile: 6, flipX: true, flipY: false, bank: 3 },
+  ];
+  const block = frameBlock(drawing, placed);
+  assert.deepEqual([block.width, block.height], [2, 2]);
+  assert.deepEqual(
+    block.cells.map((c) => c && [c.tile, c.paletteBank, c.flipX]),
+    [[5, 2, false], null, null, [6, 3, true]],
+  );
+  // The grid offset moves the tile lines, not the block.
+  assert.deepEqual(frameBlock({ gridX: 3, gridY: 0 }, [{ ...placed[0], x: 3 }]).width, 1);
+  const stamp = { ...blankCell(), priority: true, chrAlt: true, flipX: true };
+  const stamped = frameStamp(block, stamp);
+  assert.deepEqual(
+    stamped.cells.map((c) => c && [c.tile, c.flipX, c.priority, c.chrAlt]),
+    [null, [5, true, true, true], [6, false, true, true], null],
+    'flipped whole, each cell taking the priority and tileset',
+  );
+  const grid = { width: 2, height: 2, cells: makeCells(2, 2) };
+  grid.cells[1] = { ...blankCell(), tile: 9 };
+  place(grid, block, 0, 0);
+  assert.deepEqual(
+    grid.cells.map((c) => c.tile),
+    [5, 9, 0, 6],
+    'a blank cell of the frame keeps the one under it',
+  );
+  assert.deepEqual(frameBlock(drawing, []), { width: 0, height: 0, cells: [] });
 });
 
 test('cells: resizing keeps the top-left and reports what it crops', () => {

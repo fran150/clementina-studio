@@ -2,7 +2,6 @@
 // color is being edited, and which configs use a palette.
 import { paletteUsage } from '../domain/palettes.js';
 import { ProjectHistory } from '../history.js';
-import { renderTilesetEditor } from '../lifecycle.js';
 import { paletteConfigs, paletteLibrary } from '../state.js';
 
 /** The palette library's working state; the palettes live in state.js. */
@@ -15,15 +14,15 @@ export const pl = {
   render: () => {},
 };
 
-// Palettes share a history step with the tilesets, as drawing records the
-// banks the palettes fill; the tileset editor redraws after every edit.
+// Palettes share a history step with the tilesets, as tiles record the banks
+// the palettes fill. The other editors redraw when they are shown.
 const history = ProjectHistory.editor({
   parts: ['tilesets', 'palettes'],
-  after: () => renderTilesetEditor(),
+  after: () => {},
 });
 /**
- * One undoable edit of the palettes: runs fn, marks the project changed and
- * redraws the tilesets. `withGroups` records shapes and animations too.
+ * One undoable edit of the palettes: runs fn and marks the project changed.
+ * `withGroups` records shapes and animations too.
  */
 export function paletteEdit(label, fn, withGroups = false) {
   history.edit(

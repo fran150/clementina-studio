@@ -2,7 +2,8 @@
 // {width, height, cells}, its cells row by row; a cell names a tile, its
 // palette bank, flips, priority and which of two tilesets it reads (chrAlt).
 // A region is {x, y, width, height} in cells, and a block is a grid lifted
-// out of another one. Nothing here touches the page.
+// out of another one, or a drawing's frame; a block's null cells are holes
+// that leave the grid under them alone. Nothing here touches the page.
 import { floodFill, lineBetween, rectBetween } from './geometry.js';
 
 /** The tile picker shows a tileset as 16 tiles per row. */
@@ -73,11 +74,16 @@ export function clear(grid, r) {
     for (let x = r.x; x < r.x + r.width; x++) grid.cells[y * grid.width + x] = blankCell();
 }
 
-/** Copies a block into the grid at (x0, y0); cells past the edge are dropped. */
+/**
+ * Copies a block into the grid at (x0, y0); cells past the edge are dropped,
+ * and a null cell leaves the one under it.
+ */
 export function place(grid, block, x0, y0) {
   for (let y = 0; y < block.height; y++)
-    for (let x = 0; x < block.width; x++)
-      setCell(grid, x0 + x, y0 + y, { ...block.cells[y * block.width + x] });
+    for (let x = 0; x < block.width; x++) {
+      const cell = block.cells[y * block.width + x];
+      if (cell) setCell(grid, x0 + x, y0 + y, { ...cell });
+    }
 }
 
 /**
@@ -89,14 +95,14 @@ export function mirror(block, axis) {
   const cells = [];
   for (let y = 0; y < block.height; y++)
     for (let x = 0; x < block.width; x++) {
-      const cell = {
-        ...block.cells[
+      const from =
+        block.cells[
           (axis === 'y' ? block.height - 1 - y : y) * block.width +
             (axis === 'x' ? block.width - 1 - x : x)
-        ],
-      };
-      if (axis === 'x') cell.flipX = !cell.flipX;
-      else cell.flipY = !cell.flipY;
+        ];
+      const cell = from && { ...from };
+      if (cell && axis === 'x') cell.flipX = !cell.flipX;
+      else if (cell) cell.flipY = !cell.flipY;
       cells.push(cell);
     }
   return { width: block.width, height: block.height, cells };
@@ -139,6 +145,47 @@ export function groupBlock(pick, stamp, banks) {
       });
     }
   return { width: pick.width, height: pick.height, cells };
+}
+
+/**
+ * The tiles a drawing's frame packed to, as a block: `placed` are the frame's
+ * cells from packDrawings ({x, y, tile, flipX, flipY, bank}, x and y in
+ * drawing pixels on its tile lines), each a cell flipped as packed and in the
+ * bank it was drawn in. The block spans the inked cells; a cell the frame
+ * leaves blank is null.
+ */
+export function frameBlock(drawing, placed) {
+  if (!placed?.length) return { width: 0, height: 0, cells: [] };
+  const col = (c) => Math.floor((c.x - drawing.gridX) / 8),
+    row = (c) => Math.floor((c.y - drawing.gridY) / 8);
+  const x0 = Math.min(...placed.map(col)),
+    y0 = Math.min(...placed.map(row));
+  const width = Math.max(...placed.map(col)) - x0 + 1,
+    height = Math.max(...placed.map(row)) - y0 + 1;
+  const cells = Array(width * height).fill(null);
+  for (const c of placed)
+    cells[(row(c) - y0) * width + col(c) - x0] = {
+      tile: c.tile,
+      paletteBank: c.bank,
+      flipX: c.flipX,
+      flipY: c.flipY,
+    };
+  return { width, height, cells };
+}
+
+/**
+ * A frame block (frameBlock) as a grid stamp: each cell takes the stamp's
+ * priority and tileset, and the stamp's flips mirror the whole picture.
+ */
+export function frameStamp(block, stamp) {
+  let out = {
+    width: block.width,
+    height: block.height,
+    cells: block.cells.map((c) => c && { ...c, priority: stamp.priority, chrAlt: stamp.chrAlt }),
+  };
+  if (stamp.flipX) out = mirror(out, 'x');
+  if (stamp.flipY) out = mirror(out, 'y');
+  return out;
 }
 
 /** Whether resizing to width × height would crop away any painted cell. */

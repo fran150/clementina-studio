@@ -112,17 +112,21 @@ active. It is a bank number rather than a palette reference precisely so that
 switching configs recolors the tileset — that is the overworld/underground
 swap. It is not exported.
 
-Because a tileset fills a whole bank and tile positions are fixed when the
-author draws them, tiles never collide and there is no packing step. A
-tileset maps one-to-one onto a CHR bank.
+A tileset maps one-to-one onto a CHR bank, and Studio packs its tiles from
+the drawings that name it: every inked 8×8 cell of a drawing becomes a tile,
+reusing one that already holds the same pixels, as is or mirrored, and each
+cell remembers its tile so editing a drawing keeps the numbers that shapes,
+maps and stamps use (`domain/tilepack.js`). Tiles are never edited one by
+one.
 
 ## Backgrounds
 
 A **background** is a named grid of cells — a **width** and **height** in
 tiles, freely chosen rather than fixed to a hardware `BGMODE` size, and a flat
-array of cells the same length as `width × height`. Painting it works like the
-tileset editor but for nametable and attribute data, and the canvas can be
-panned and zoomed like any large map.
+array of cells the same length as `width × height`. Painting places tiles,
+one at a time, as a dragged group from the tile picker, or as a whole
+drawing from the Drawings list, and the canvas can be panned and zoomed
+like any large map.
 
 A background draws from exactly **two** tilesets, named **primary** and
 **alternate**, matching the hardware: a background reads a primary and an
@@ -261,9 +265,9 @@ Never stored on an asset: `CHRMODE`, `CHRPLANE`, `BGBANK`/`BGALT`,
 `SPRBANK`, `OVLBANK`/`OVLALT`. These are global render state and belong to
 the build step. The one exception is `bpp`, which is generated *from* the
 tileset rather than set independently, because it describes the tileset's own
-encoding. The 1bpp plane on screen is editor state too — the tileset editor
-and every editor that reads a tileset (background, overlay, shapes) each
-hold their own plane choice independently, none of it stored on the tileset.
+encoding. The 1bpp plane on screen is editor state too — every editor that
+reads a tileset (background, overlay, shapes) holds its own plane choice
+independently, none of it stored on the tileset.
 
 ## Build step
 
@@ -282,11 +286,11 @@ play and tick.
 ## Preview fidelity
 
 Color index 0 is drawn on background cells and transparent for sprites and
-the overlay. The tileset editor needs a switch between the two readings.
+the overlay. The drawing editor needs a switch between the two readings.
 
 What shows through a transparent pixel is not a flat color but whatever is
 behind it — the background layer, or `BACKDROP_COLOR` where there is none.
-The tileset editor can approximate this with a single color, but that color
+The drawing editor can approximate this with a single color, but that color
 should be a pick from palette RAM rather than a free hex value, since
 `BACKDROP_COLOR` is itself a palette selector: bits 3-6 choose the bank,
 bits 0-2 the color index, and `BCOLOR n` is `(n<<3)|1`. A free value can show
@@ -306,7 +310,7 @@ time, is possible but unnecessary while a tileset is a whole bank.
 
 ## Open questions
 
-Whether the tileset editor's preview background should be a `(bank, index)`
+Whether the drawing editor's preview background should be a `(bank, index)`
 pick from palette RAM rather than a free hex value. `BACKDROP_COLOR` is itself
 a palette selector — bits 3-6 pick the bank, bits 0-2 the color index — so a
 free value can show a background the machine cannot produce.

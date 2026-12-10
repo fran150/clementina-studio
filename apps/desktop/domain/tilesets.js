@@ -3,16 +3,10 @@
 // leftmost pixel. A 3bpp pixel's color index is p0 | p1 << 1 | p2 << 2; a
 // 1bpp tileset holds three independent mono pages, one per plane. Beside the
 // pixels, each tile records the palette bank it was drawn against
-// (tilePaletteBanks), and saved regions of the tile map are its Objects
-// (compositions). See docs/model.md.
-//
-// The tileset editor draws on an area: a region of the tile map, {x, y,
-// width, height} in tiles, shown as one picture. Pixel coordinates are within
-// that picture. A pixel block is {width, height, data, banks}: each pixel's
-// color index and its tile's bank. Nothing here touches the page.
-import { TILES_PER_ROW } from './cells.js';
-import { floodFill, lineBetween } from './geometry.js';
-import { freshName } from './names.js';
+// (tilePaletteBanks). Studio packs a tileset's tiles from drawings
+// (tilepack.js); see docs/model.md. Also the pixel shapes the drawing editor
+// draws with. Nothing here touches the page.
+import { lineBetween } from './geometry.js';
 
 export const GH = 8,
   TILES = 256,
@@ -27,7 +21,6 @@ export function newTileset(id, name) {
     bpp: 3,
     chr: Array(TILESET_BYTES).fill(0),
     tilePaletteBanks: Array(TILES).fill(0),
-    compositions: [],
   };
 }
 
@@ -56,100 +49,6 @@ export function setTilePixel(tileset, tile, x, y, value, plane = 0) {
     if (bit) tileset.chr[i] |= 1 << x;
     else tileset.chr[i] &= ~(1 << x);
   }
-}
-
-// ===== drawing areas =====
-
-/** The tile that pixel (x, y) of an area falls in. */
-export function areaTile(area, x, y) {
-  return (area.y + Math.floor(y / 8)) * TILES_PER_ROW + area.x + Math.floor(x / 8);
-}
-
-/** Whether pixel (x, y) lies inside an area. */
-export function inArea(area, x, y) {
-  return x >= 0 && y >= 0 && x < area.width * 8 && y < area.height * 8;
-}
-
-/** The color index of pixel (x, y) of an area. */
-export function areaPixel(tileset, area, x, y, plane) {
-  return tilePixel(tileset, areaTile(area, x, y), x % 8, y % 8, plane);
-}
-
-/** Sets pixel (x, y) of an area. */
-export function setAreaPixel(tileset, area, x, y, value, plane) {
-  setTilePixel(tileset, areaTile(area, x, y), x % 8, y % 8, value, plane);
-}
-
-/** Copies a pixel region {x, y, width, height} of an area out as a block. */
-export function capturePixels(tileset, area, r, plane) {
-  const data = [],
-    banks = [];
-  for (let y = 0; y < r.height; y++)
-    for (let x = 0; x < r.width; x++) {
-      const sx = r.x + x,
-        sy = r.y + y,
-        t = areaTile(area, sx, sy);
-      data.push(tilePixel(tileset, t, sx % 8, sy % 8, plane));
-      banks.push(tileset.tilePaletteBanks[t]);
-    }
-  return { width: r.width, height: r.height, data, banks };
-}
-
-/**
- * Draws a block into an area with its top-left at `at` [x, y]; pixels past
- * the area's edge are dropped. Unless `opaque`, color 0 in the block leaves
- * the pixel below alone. With `source`, each tile the block reaches takes the
- * bank of the first block pixel drawn into it. Banks are global under a
- * config, so the same number means the same colors.
- */
-export function applyPixels(tileset, area, block, at, opaque, source, plane) {
-  const assigned = new Set();
-  for (let y = 0; y < block.height; y++)
-    for (let x = 0; x < block.width; x++) {
-      const i = y * block.width + x,
-        v = block.data[i],
-        dx = at[0] + x,
-        dy = at[1] + y;
-      if ((!opaque && !v) || !inArea(area, dx, dy)) continue;
-      const t = areaTile(area, dx, dy);
-      if (source && !assigned.has(t)) {
-        tileset.tilePaletteBanks[t] = block.banks[i];
-        assigned.add(t);
-      }
-      setTilePixel(tileset, t, dx % 8, dy % 8, v, plane);
-    }
-}
-
-/** Sets a pixel region of an area to color 0. */
-export function clearPixels(tileset, area, r, plane) {
-  for (let y = r.y; y < r.y + r.height; y++)
-    for (let x = r.x; x < r.x + r.width; x++) setAreaPixel(tileset, area, x, y, 0, plane);
-}
-
-/**
- * A block flipped ('horizontal', 'vertical') or rotated a quarter turn
- * clockwise ('rotate'). A rotated block swaps its width and height.
- */
-export function transformPixels(block, kind) {
-  const rot = kind === 'rotate',
-    w = rot ? block.height : block.width,
-    h = rot ? block.width : block.height;
-  const out = { width: w, height: h, data: Array(w * h), banks: Array(w * h) };
-  for (let y = 0; y < block.height; y++)
-    for (let x = 0; x < block.width; x++) {
-      const dx = rot ? block.height - 1 - y : kind === 'horizontal' ? block.width - 1 - x : x,
-        dy = rot ? x : kind === 'vertical' ? block.height - 1 - y : y;
-      out.data[dy * w + dx] = block.data[y * block.width + x];
-      out.banks[dy * w + dx] = block.banks[y * block.width + x];
-    }
-  return out;
-}
-
-/** The 4-connected pixels of an area around `start` [x, y] with its color. */
-export function floodPixels(tileset, area, start, plane) {
-  return floodFill(area.width * 8, area.height * 8, start, (x, y) =>
-    areaPixel(tileset, area, x, y, plane),
-  );
 }
 
 // ===== drawing =====
@@ -229,9 +128,4 @@ export function shapePixels(kind, a, b, filled) {
     }
   }
   return [...out.values()];
-}
-
-/** The first of Object_1, Object_2, … no Object of the tileset uses (case matters). */
-export function freshObjectName(tileset) {
-  return freshName(tileset.compositions, 'Object');
 }

@@ -1695,8 +1695,7 @@ StudioShell.viewKeys('drawings', (e, k) => {
 });
 
 // ===== color editing =====
-// As in the tileset editor: double-click a swatch (or right-click it, Edit
-// color…) to change it with the system color picker. The change is one undo
+// Double-click a swatch (or right-click it, Edit color…) to change it with the system color picker. The change is one undo
 // step and recolors the palette everywhere it is used.
 const colorEditable = (bank, ink) => ink > 0 && !!bankPalette(bank);
 let colorEdit = { bank: 0, ink: 1 };

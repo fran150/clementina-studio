@@ -1,6 +1,5 @@
-// The palette dock the background, overlay and shape editors show — and,
-// with its own color-level picking, the tileset editor: one row per palette
-// bank, its label and eight colors, in a .bankSwatches grid. These editors
+// The palette dock the background, overlay and shape editors show: one row
+// per palette bank, its label and eight colors, in a .bankSwatches grid. These editors
 // pick a whole bank, so a click anywhere on a row picks it. A cyan ring
 // (.chosenBank) marks the bank painting or the selection uses; a dot
 // (.usedBank) the banks the asset on screen already uses; dashed outlines

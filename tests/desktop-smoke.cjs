@@ -8,16 +8,12 @@ const { suite } = require('./harness/electron.cjs');
 suite(
   'smoke',
   {
-    handlers: {
-      'image:import': () => null,
-      'tileset:import': () => ({ name: 'Imported', bpp: 3, chr: Array(6144).fill(42) }),
-    },
     onFailure: (error, errors) => {
       console.error(error);
       if (errors.length) console.error('renderer errors:\n' + errors.join('\n'));
     },
   },
-  async ({ run, drag }) => {
+  async ({ run }) => {
     // A new project opens on a palette library and one config placing it.
     const start = await run(`
    return {title:document.title,bridge:typeof window.studio.save,
@@ -39,7 +35,7 @@ suite(
     // A tile records the palette bank it was drawn against, and nothing more:
     // loading another config recolors it without touching what it stores.
     const drawing = await run(`
-   showView('tiles');$('addBankFile').click();
+   showView('banks');$('tbNew').click();
    const t=tilesets[0];
    setTilePixel(t,0,1,1,3);t.tilePaletteBanks[0]=5;
    const before=bankColor(5,1);
@@ -48,30 +44,11 @@ suite(
    const after=bankColor(5,1);
    activeConfigId=paletteConfigs[0].id;redrawAll();
    return {pixel:tilePixel(t,0,1,1),bank:t.tilePaletteBanks[0],
-    recolored:after!==before,stillBank5:t.tilePaletteBanks[0]===5,
-    banksShown:$('bankSwatches').querySelectorAll('.paletteGroup').length};`);
+    recolored:after!==before,stillBank5:t.tilePaletteBanks[0]===5};`);
     assert.equal(drawing.pixel, 3);
     assert.equal(drawing.bank, 5);
     assert.ok(drawing.recolored, 'switching config must recolor a tileset');
     assert.ok(drawing.stillBank5, 'switching config must not rewrite a tile');
-    assert.equal(drawing.banksShown, 16, 'the dock is palette RAM: always sixteen banks');
-
-    // A 1bpp tileset is three independent pages, and only colors 0 and 1 exist.
-    const mono = await run(`
-   const ev=(el,type)=>el.dispatchEvent(new Event(type,{bubbles:true}));
-   const t=tilesets[0];
-   $('bankFileMode').value='1';ev($('bankFileMode'),'change');
-   const planeVisible=!$('bankFilePlaneLabel').hidden;
-   $('bankFilePlane').value='2';ev($('bankFilePlane'),'change');
-   setTilePixel(t,1,0,0,1,2);
-   const enabled=[...$('bankSwatches').querySelectorAll('button[data-ink]')].filter(b=>!b.disabled).length;
-   const plane2=tilePixel(t,1,0,0,2),plane0=tilePixel(t,1,0,0,0);
-   $('bankFileMode').value='3';ev($('bankFileMode'),'change');
-   return {bpp:t.bpp,planeVisible,plane2,plane0,enabled};`);
-    assert.ok(mono.planeVisible, '1bpp exposes its three planes');
-    assert.equal(mono.plane2, 1);
-    assert.equal(mono.plane0, 0, 'planes of a 1bpp tileset are independent');
-    assert.equal(mono.enabled, 32, '1bpp offers colors 0 and 1 of each of sixteen banks');
 
     // Configs are created, duplicated and switched from the palette workspace,
     // and the header picker follows.
@@ -117,7 +94,7 @@ suite(
     // index, so switching repoints it at the new tileset's graphics without
     // touching the sprite itself, and switching back restores the shape exactly.
     const shape = await run(`
-   showView('shapes');$('addBankFile').click();$('scNew').click();
+   showView('shapes');$('tbNew').click();$('scNew').click();
    const s=shapes[0];
    const bound=s.tilesetId===tilesets[0].id;
    const bankRows=$('scBank').children.length;
@@ -226,37 +203,6 @@ suite(
     assert.equal(pinned.shapes, 2);
     if (pinned.shapes > 1 && pinned.options === 1)
       assert.equal(pinned.options, 1, "only shapes on the animation's tileset are offered");
-
-    // Importing raw CHR data creates a tileset without binding any palette.
-    const imported = await run(`
-   showView('tiles');
-   return $('importBankFile').click(),new Promise(resolve=>setTimeout(()=>resolve({
-    name:tilesets[tilesets.length-1].name,
-    byte:tilesets[tilesets.length-1].chr[0],
-    bpp:tilesets[tilesets.length-1].bpp,
-    banks:tilesets[tilesets.length-1].tilePaletteBanks.every(b=>b===0)}),200));`);
-    assert.equal(imported.name, 'Imported');
-    assert.equal(imported.byte, 42);
-    assert.equal(imported.bpp, 3);
-    assert.ok(imported.banks, 'an imported tileset starts every tile on bank 0');
-
-    // The Pan tool scrolls the canvas on drag instead of drawing — dragging
-    // over painted pixels with it active must not erase or restamp them.
-    await run(
-      `showView('tiles');const t=tilesets[0];for(let y=0;y<8;y++)for(let x=0;x<8;x++)setTilePixel(t,0,x,y,2);$('panTool').click();`,
-    );
-    const beforePixels = await run(`return tilesets[0].chr.slice(0,8).join(',');`);
-    const canvasRect = await run(
-      `const r=$('bankSelection').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,panOn:$('panTool').classList.contains('on')};`,
-    );
-    assert.equal(canvasRect.panOn, true, 'the Pan tool button must show as active once selected');
-    await drag([canvasRect, { x: canvasRect.x - 20, y: canvasRect.y - 15 }]);
-    assert.equal(
-      await run(`return tilesets[0].chr.slice(0,8).join(',');`),
-      beforePixels,
-      'dragging with the Pan tool active must not draw',
-    );
-    await run(`$('pencilTool').click();`);
 
     // The whole project survives a save and reload through the real validator.
     const roundTrip = await run(`

@@ -19,7 +19,7 @@ permissions:
 
 env:
   # The SDK commit Studio is packaged with. Pin it to an SDK release tag.
-  SDK_REF: v0.3.0-alpha.5
+  SDK_REF: v0.3.0-alpha.6
 
 jobs:
   package:
@@ -100,6 +100,8 @@ jobs:
           sha256sum * > SHA256SUMS
           prerelease=()
           case "$GITHUB_REF_NAME" in *-*) prerelease=(--prerelease) ;; esac
+          # A draft until the files are attached: installs take the newest published release.
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes "${prerelease[@]}"
+            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --draft --generate-notes "${prerelease[@]}"
           gh release upload "$GITHUB_REF_NAME" ./* --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false

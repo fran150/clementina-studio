@@ -254,7 +254,7 @@
   min-width: 0;
 }
 
-/* The top bar's view toggles and popovers, as in the tileset editor. */
+/* The top bar's view toggles and popovers. */
 #dwViewTools {
   margin-left: auto;
   display: flex;
@@ -464,4 +464,20 @@
 .dwFactWarn {
   border-color: #ffb15c;
   color: #ffb15c;
+}
+.colorClipboard {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--text-dim);
+}
+.colorClipboard button {
+  padding: 3px;
+  display: flex;
+}
+.colorClipboard svg {
+  width: 18px;
+  height: 18px;
 }

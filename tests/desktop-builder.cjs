@@ -60,7 +60,7 @@ suite(
     const waitFor = (condition) =>
       until(condition, { tries: 100, interval: 50, timeout: Infinity });
 
-    await run(`showView('tiles');$('addBankFile').click();showView('builder');`);
+    await run(`showView('banks');$('tbNew').click();showView('builder');`);
     await waitFor(`$('buAssets').querySelectorAll('.buAsset').length>=2`);
     assert.equal(await run(`return $('builderEditor').hidden;`), false);
     // Like every editor, the top bar ends with the shortcut sheet's ? button.

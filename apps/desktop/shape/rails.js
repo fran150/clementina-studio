@@ -14,8 +14,8 @@ const iconButton = (id, label, icon) => StudioShell.iconButton(id, label, icon);
  * panel closed.
  */
 export function shapeRails() {
-  // Matches the tileset editor's #canvasAssetLabel: ink-colored and sized off
-  // the page's own 13px base, rather than inheriting .scTop's smaller 11px.
+  // Ink-colored and sized off the page's own 13px base, rather than
+  // inheriting .scTop's smaller 11px.
   const groupTitle = document.createElement('strong');
   groupTitle.id = 'scGroupTitle';
   groupTitle.style.color = 'var(--ink)';

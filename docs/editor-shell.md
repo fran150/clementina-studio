@@ -42,16 +42,15 @@ model mutation, undo and canvas geometry stay in each editor.
   presentation belong to the shell. Status messages are announced politely.
 - `renderList(container, items, {selected, choose, rename, render, content, maxLength})`
   is the selectable, optionally renameable list every asset library uses: palettes,
-  bank configs, tilesets, tileset objects, backgrounds, overlays, overlay
-  placeholders, animations and shapes. It reuses row elements in place rather than
+  bank configs, tile banks, backgrounds, overlays, overlay placeholders,
+  animations and shapes, and the tile pickers' Drawings lists. It reuses row elements in place rather than
   recreating them, so a render triggered mid-double-click does not swap the node out
   from under the pointer — recreating rows resets the browser's dblclick count and
   was the root cause of an earlier bug. `content(row, item)` overrides the default
   `row.textContent = item.name` for rows that carry more than a name, such as a
   palette's color chips. `startRename(container, i, name, rename, render, maxLength)`
-  is `renderList`'s own rename path, exposed separately for the one case that starts
-  a rename programmatically right after creating an item (the tileset editor's
-  Object list). Both call `render()` unconditionally once a rename commits, is
+  is `renderList`'s own rename path, exposed separately for a rename started
+  programmatically right after creating an item. Both call `render()` unconditionally once a rename commits, is
   cancelled, or is rejected by `rename` — that call is what clears the input back to
   text; skipping it is what leaves a rename stuck as a textbox.
 
@@ -80,8 +79,6 @@ model mutation, undo and canvas geometry stay in each editor.
   `hoverBankDock(container, {bank, ink} | null)` outlines, dashed, the bank
   (`.hoverBank`) and color (`.hoverColor`) of the pixel under the pointer; the
   background and overlay editors call it as the pointer moves over the canvas.
-  The tileset editor builds its own rows, to pick single colors, with the same
-  markup and classes.
 - `cell-grid.js` is the Select tool for grids of background and overlay cells:
   `CellGrid.cellSelection({grid, edit, render})` handles the drag, move,
   nudge, copy, cut, paste, delete, select-all and flip, and `key(event)` maps
@@ -90,12 +87,12 @@ model mutation, undo and canvas geometry stay in each editor.
 - `grid-editor.js` is everything else the background and overlay editors
   share. `gridEditor({prefix, view, host, asset, grid, render, ...})` wires up
   the canvas tools (pencil, eraser, fill, rectangle, picker, select, pan), the
-  tile picker and Objects list, the stamp's flips, Priority and bank, the
+  tile picker and Drawings list, the stamp's flips, Priority and bank, the
   palette dock, zoom, both rails, the context menu and the keyboard, all by
   element ids that start with the editor's prefix (`bg`, `ov`). An editor
   adds its own marks with `decorate(ctx)` and `layout()`, and its own drag
   tools, like the overlay's placeholder, with `dragTools`. Its parts live in
-  `grid/`: `tile-picker.js` (tileset lists, tile map, Objects), `stamp.js`
+  `grid/`: `tile-picker.js` (tileset lists, tile map, Drawings), `stamp.js`
   (stamp bar, flips, Priority, bank reset, palette dock), `painting.js`
   (strokes, fills, rectangles, eyedropper, context menu), `rails.js`,
   `keys.js` (shortcuts and panning) and `drag.js` (drag regions and their

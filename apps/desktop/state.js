@@ -41,7 +41,7 @@ export let paletteLibrary = [],
   // Groups of background cells, with collision boxes, to paint maps with.
   stamps = [];
 export let builderSettings = { folder: 'ASSETS', checks: true, slots: [], include: [] };
-export let currentView = 'tiles',
+export let currentView = 'drawings',
   shapes = [],
   animations = [],
   // Rough per-frame drawings for animations, one guide per animation.

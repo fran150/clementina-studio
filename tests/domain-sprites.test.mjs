@@ -10,6 +10,8 @@ import {
   spriteAt,
   spriteBounds,
   spritesForOrigin,
+  regionTiles,
+  spritesForBlock,
   spritesForTiles,
   spritesStepped,
   spritesToEnd,
@@ -86,6 +88,22 @@ test('placed tiles become one sprite each, in their authored banks', () => {
       [33, 8, 0, 1],
       [34, 16, 0, 2],
     ],
+  );
+});
+
+test('a block of tiles becomes one sprite per inked cell, flipped as packed', () => {
+  const banks = Array.from({ length: 256 }, (_, i) => i % 4);
+  assert.deepEqual(regionTiles({ x: 1, y: 2, width: 1, height: 1 }, banks).cells, [
+    { tile: 33, paletteBank: 1, flipX: false, flipY: false },
+  ]);
+  const block = {
+    width: 2,
+    height: 2,
+    cells: [{ tile: 7, paletteBank: 2, flipX: true, flipY: false }, null, null, null],
+  };
+  assert.deepEqual(
+    spritesForBlock(block, -8, -16).map((p) => [p.tile, p.x, p.y, p.paletteBank, p.flipX]),
+    [[7, -8, -16, 2, true]],
   );
 });
 

@@ -12,7 +12,7 @@ suite(
   },
   async ({ run, key, drag, poll, resize, wait, shot, expectValidProject }) => {
     await run(
-      `showView('tiles');$('addBankFile').click();const t=tilesets[0];t.name='Characters';for(let y=0;y<8;y++)for(let x=0;x<8;x++)setTilePixel(t,0,x,y,x===0||y===0?2:4);shapes=['Idle','Walk_A','Walk_B'].map((name,i)=>({id:'shape:'+i,name,tilesetId:t.id,sprites:[{tile:0,x:-8+i,y:-8,paletteBank:0,flipX:false,flipY:false},{tile:0,x:i,y:-8,paletteBank:0,flipX:false,flipY:false},{tile:0,x:-8+i,y:0,paletteBank:0,flipX:false,flipY:false},{tile:0,x:i,y:0,paletteBank:0,flipX:false,flipY:false}]}));tilesets.push({...structuredClone(t),id:'other-bank',name:'OtherBank'});shapes.push({id:'other',name:'Other',tilesetId:'other-bank',sprites:[]});showView('animations');$('anNew').click();`,
+      `showView('banks');$('tbNew').click();const t=tilesets[0];t.name='Characters';for(let y=0;y<8;y++)for(let x=0;x<8;x++)setTilePixel(t,0,x,y,x===0||y===0?2:4);shapes=['Idle','Walk_A','Walk_B'].map((name,i)=>({id:'shape:'+i,name,tilesetId:t.id,sprites:[{tile:0,x:-8+i,y:-8,paletteBank:0,flipX:false,flipY:false},{tile:0,x:i,y:-8,paletteBank:0,flipX:false,flipY:false},{tile:0,x:-8+i,y:0,paletteBank:0,flipX:false,flipY:false},{tile:0,x:i,y:0,paletteBank:0,flipX:false,flipY:false}]}));tilesets.push({...structuredClone(t),id:'other-bank',name:'OtherBank'});shapes.push({id:'other',name:'Other',tilesetId:'other-bank',sprites:[]});showView('animations');$('anNew').click();`,
     );
     assert.deepEqual(
       await run(

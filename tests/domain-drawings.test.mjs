@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   cellReuse,
+  frameLabel,
   gridCells,
   loadedDrawing,
   newDrawing,
@@ -160,4 +161,12 @@ test('a pose sketch is saved only when drawn, moves with the frame and validates
     () => validateDrawings([{ ...stored, frames: [{ ...stored.frames[0], pose: ['4'] }] }]),
     /does not match/,
   );
+});
+
+test('a list names a frame by its drawing, and by number or name when there are several', () => {
+  const d = newDrawing('d', 'hero', 8, 8);
+  assert.equal(frameLabel(d, 0), 'hero');
+  d.frames.push({ ...d.frames[0] }, { ...d.frames[0], name: 'jump' });
+  assert.equal(frameLabel(d, 1), 'hero 2');
+  assert.equal(frameLabel(d, 2), 'hero jump');
 });

@@ -389,8 +389,7 @@ header .projectIcon svg {
    label and eight colors. A cyan ring marks the bank painting or the
    selection uses, a dot the banks the asset on screen already uses, dashed
    outlines the bank and — on backgrounds and overlays — the color of the
-   pixel under the pointer, and in the tileset editor a white frame the color
-   being drawn with. */
+   pixel under the pointer. */
 #workspace .bankSwatches {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
@@ -584,4 +583,31 @@ header .projectIcon svg {
 }
 .studioHelp {
   padding: 4px 9px;
+}
+
+/* A row of the asset lists (shell/lists.js). */
+.assetRow {
+  padding: 9px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  min-height: 34px;
+}
+.assetRow[aria-selected='true'] {
+  background: #423623;
+  border-color: var(--ink);
+}
+.assetRow input {
+  width: 100%;
+  margin: 0 !important;
+  padding: 2px !important;
+  font: inherit;
+}
+.assetRow:focus {
+  outline: 1px solid var(--sel);
+}
+.paletteDockHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 7px;
 }

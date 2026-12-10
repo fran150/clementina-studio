@@ -3,7 +3,7 @@
 // small beside the pointer elsewhere.
 import { $ } from '../dom.js';
 import { currentView } from '../state.js';
-import { height, hideGhost, ox, oy, sc, shape, source, width } from './model.js';
+import { height, hideGhost, ox, oy, pickedTiles, sc, shape, source, width } from './model.js';
 import { canvas, screen, tile, world } from './view.js';
 
 const host = $('shapeEditor');
@@ -31,17 +31,16 @@ export function showGhost(e) {
     inside =
       e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom,
     b = source(),
-    w = sc.sourceRect.width * 8,
-    h = sc.sourceRect.height * 8,
+    block = pickedTiles(),
+    w = block.width * 8,
+    h = block.height * 8,
     scale = inside ? sc.zoom : Math.min(4, 180 / Math.max(w, h));
   ghost.width = w;
   ghost.height = h;
   const ctx = ghost.getContext('2d');
-  for (let y = 0; y < sc.sourceRect.height; y++)
-    for (let x = 0; x < sc.sourceRect.width; x++) {
-      const t = (sc.sourceRect.y + y) * 16 + sc.sourceRect.x + x;
-      tile(ctx, b, { tile: t, paletteBank: b.tilePaletteBanks[t] }, x * 8, y * 8, 1);
-    }
+  block.cells.forEach((c, i) => {
+    if (c) tile(ctx, b, c, (i % block.width) * 8, Math.floor(i / block.width) * 8, 1);
+  });
   ghost.style.width = w * scale + 'px';
   ghost.style.height = h * scale + 'px';
   let left = e.clientX + 12,

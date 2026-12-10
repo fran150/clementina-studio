@@ -14,7 +14,7 @@
 // painting on the canvas, the rails, and the keys and panning. They share
 // one object, `ed`, of the editor's state and helpers.
 import { cellSelection } from './cell-grid.js';
-import { blankCell } from './domain/cells.js';
+import { blankCell, frameBlock, frameStamp, groupBlock } from './domain/cells.js';
 import { $ } from './dom.js';
 import { placedPixel } from './domain/tilesets.js';
 import { gridKeys } from './grid/keys.js';
@@ -23,7 +23,7 @@ import { gridRails } from './grid/rails.js';
 import { stampControls } from './grid/stamp.js';
 import { SINGLE_TILE, tilePicker } from './grid/tile-picker.js';
 import { ProjectHistory } from './history.js';
-import { bankColor, css565, tilesets } from './state.js';
+import { bankColor, css565, drawings, packResults, tilesets } from './state.js';
 import { setStatus } from './status.js';
 import { StudioShell } from './studio-shell.js';
 
@@ -100,10 +100,13 @@ export function gridEditor(options) {
     stamp: blankCell(),
     // The tile picker: whether it shows the alternate tileset, and the
     // picked region in tile coordinates. 1×1 is a single tile; a bigger
-    // region (dragged out, or loaded from an Object) is stamped as a group,
-    // each tile keeping its own authored palette bank.
+    // region (dragged out) is stamped as a group, each tile keeping its own
+    // authored palette bank.
     pickAlt: false,
     pickRegion: { ...SINGLE_TILE },
+    // Or a drawing's frame picked in the Drawings list, {id, frame}: it is
+    // stamped as drawn, each tile in the bank it was drawn in.
+    pickDrawing: null,
     // Which of a 1bpp tileset's three pages the primary/alternate tileset
     // shows. Preview state only; the real CHRPLANE register is a build and
     // runtime concern, not authored here.
@@ -120,7 +123,7 @@ export function gridEditor(options) {
     startPaste,
     toolId,
     isPainting: () => PAINTING_TOOLS.includes(ed.tool),
-    isGroup: () => ed.pickRegion.width > 1 || ed.pickRegion.height > 1,
+    isGroup: () => !!ed.pickedFrame() || ed.pickRegion.width > 1 || ed.pickRegion.height > 1,
     restCursor: () => (ed.tool === 'pan' ? 'grab' : ''),
   };
 
@@ -151,6 +154,22 @@ export function gridEditor(options) {
     const source = ed.cellTileset(cell);
     if (!source) return 0;
     return placedPixel(source, cell, x, y, cell.chrAlt ? ed.altPlane : ed.primaryPlane);
+  };
+  // The drawing frame picked in the Drawings list, {drawing, frame, placed},
+  // while it still packs into the tileset the stamp reads.
+  ed.pickedFrame = () => {
+    const pick = ed.pickDrawing,
+      drawing = pick && drawings.find((d) => d.id === pick.id);
+    if (!drawing || drawing.tileset !== ed.cellTileset(ed.stamp)?.id) return null;
+    const placed = packResults.get(drawing.tileset)?.placements?.[drawing.id]?.[pick.frame];
+    return placed?.length ? { drawing, frame: pick.frame, placed } : null;
+  };
+  // What a group pick stamps: the picked drawing frame, or the picked region.
+  ed.pickedBlock = () => {
+    const picked = ed.pickedFrame();
+    return picked
+      ? frameStamp(frameBlock(picked.drawing, picked.placed), ed.stamp)
+      : groupBlock(ed.pickRegion, ed.stamp, ed.cellTileset(ed.stamp)?.tilePaletteBanks);
   };
   const picker = tilePicker(ed);
 
@@ -271,7 +290,7 @@ export function gridEditor(options) {
     picker.renderTilesetAssignment();
     el('PickSlot').value = ed.pickAlt ? 'alt' : 'primary';
     picker.drawTileMap();
-    picker.renderObjectList();
+    picker.renderDrawingList();
   }
   // The palette dock and the stamp settings.
   function renderStamp() {
@@ -321,6 +340,7 @@ export function gridEditor(options) {
       ed.primaryPlane = 0;
       ed.altPlane = 0;
       ed.pickRegion = { ...SINGLE_TILE };
+      ed.pickDrawing = null;
       selection.reset();
     },
     // Forgets the pointer when the editor is hidden.
